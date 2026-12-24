@@ -12,7 +12,7 @@ import { accessories, accessoryIds, defaultLook, type Accessory, type Look } fro
 import { pets, type Pet } from '../game/pets'
 import { PetIcon, PetRack } from './PetRack'
 
-const initial: Stats = { phase: 'idle', wave: 1, hp: 100, maxHp: 100, kills: 0, remaining: 7, elapsed: 0, boss: null, choices: [], cleared: 0, heal: 0, coins: 0, earned: 0, coinGain: 0, score: 0, grenades: 2, roll: 0, waveCoins: 0, lootSeconds: 0, canThrow: true, canResupply: true, purchase: null, owned: [], worn: [], pet: null, ownedPets: [], petGuard: false, petNotice: null }
+const initial: Stats = { phase: 'idle', wave: 1, hp: 100, maxHp: 100, kills: 0, remaining: 7, elapsed: 0, boss: null, choices: [], cleared: 0, heal: 0, coins: 0, earned: 0, coinGain: 0, score: 0, grenades: 2, roll: 0, lootSeconds: 0, canThrow: true, canResupply: true, purchase: null, owned: [], worn: [], pet: null, ownedPets: [], petGuard: false, petNotice: null }
 const upgradeIcons = { power: Crosshair, tempo: Zap, boots: Footprints, armor: Shield, spread: GitFork, pierce: CircleDot }
 const accessoryIcons = { ribbon: Ribbon, glasses: Glasses, necklace: Star, cap: null, mask: VenetianMask, clip: Sparkles, crown: Crown }
 
@@ -133,7 +133,6 @@ function WaveClear({ stats, continueToUpgrades }: { stats: Stats; continueToUpgr
         <p id="clear-remaining" className="clear-remaining">남은 좀비 <b>{stats.remaining}</b></p>
       </div>
       <div className="clear-actions">
-        {stats.waveCoins > 0 && <div className="dialog-mark clear-coins"><Coins size={17} aria-hidden="true"/> 남은 코인 {stats.waveCoins}개를 자동으로 주웠어요.</div>}
         <button type="button" className="neon primary" onPointerDown={event => { freshPress.current = event.button === 0 }} onPointerCancel={() => { freshPress.current = false }} onClick={event => {
           const deliberate = event.detail === 0 || freshPress.current
           freshPress.current = false
@@ -250,17 +249,17 @@ export default function Home() {
     </div> : <>
       <h1 className="sr-only">좀비 아케이드 전장</h1>
       <div className="hud">
-        <div className="hud-left"><div className="health hud-pill"><Heart size={17} fill="currentColor" aria-hidden="true"/><div className="health-track" role="progressbar" aria-label="체력" aria-valuenow={hp} aria-valuemax={maxHp}><i style={{ width: `${hp/maxHp*100}%` }}/></div><strong>{hp}<span className="sr-only"> / {maxHp}</span></strong></div>
+        <div className="hud-left"><div className="health hud-pill"><Heart size={17} fill="currentColor" aria-hidden="true"/><div className="health-track" role="progressbar" aria-label="체력" aria-valuenow={hp} aria-valuemax={maxHp}><i style={{ width: `${hp/maxHp*100}%` }}/></div><strong>{hp}<span className="health-max"> / {maxHp}</span></strong></div>
           <div className="hud-wave"><strong>웨이브 <b data-testid="wave">{stats.wave}</b></strong><span>남은 좀비 <b data-testid="remaining">{stats.remaining}</b></span></div>
           {stats.pet && <div className="hud-pet" style={{color:pets[stats.pet].color}}><PetIcon pet={stats.pet} size={15}/> {pets[stats.pet].name}{stats.pet==='bat' && <span>{stats.petGuard ? '방어 준비' : '방어 소진'}</span>}</div>}
-          <div className="hud-feedback" aria-live="polite" aria-atomic="true">{stats.heal > 0 && <span><Heart size={14} fill="currentColor" aria-hidden="true"/> 체력 +{stats.heal}</span>}{stats.coinGain>0 && <span className="coin-feedback"><Coins size={14} aria-hidden="true"/> 코인 +{stats.coinGain}</span>}{stats.petNotice && <span className="pet-feedback">{stats.petNotice==='guard' ? <><Shield size={14} aria-hidden="true"/> 박쥐가 물림을 막았어요</> : <><Bomb size={14} aria-hidden="true"/> 너구리 보급 · 수류탄 +1</>}</span>}</div></div>
+          <div className="hud-feedback" aria-live="polite" aria-atomic="true">{stats.heal > 0 && <span><Heart size={14} fill="currentColor" aria-hidden="true"/> 체력 +{stats.heal}</span>}{stats.coinGain>0 && <span className="coin-feedback"><Coins size={14} aria-hidden="true"/> 코인 +{stats.coinGain}</span>}{stats.petNotice==='guard' && <span className="pet-feedback"><Shield size={14} aria-hidden="true"/> 박쥐가 물림을 막았어요</span>}{stats.petNotice==='charm' && <span className="charm-feedback"><Heart size={14} aria-hidden="true"/> 체력 조각 발견 · 최대 체력 +1</span>}</div></div>
         <div className="hud-right"><div className="hud-pill" aria-label={`처치 수 ${stats.kills}`}><Skull size={16} aria-hidden="true"/><strong data-testid="kills">{stats.kills}</strong></div><div className="hud-pill hud-coin" aria-label={`코인 ${stats.coins}개`}><Coins size={16} aria-hidden="true"/><strong data-testid="coins">{stats.coins}</strong></div><div className="hud-pill hud-time" aria-label={`생존 시간 ${clock(stats.elapsed)}`}><Timer size={16} aria-hidden="true"/><strong>{clock(stats.elapsed)}</strong></div><button type="button" className="hud-pause" onClick={resume} disabled={phase === 'cleared'} aria-label="일시 정지"><Pause size={18} aria-hidden="true"/></button></div>
       </div>
       {stats.boss !== null && <div className="boss-hud"><span><Skull size={15} aria-hidden="true"/> 보스 좀비</span><div role="progressbar" aria-label="보스 체력" aria-valuenow={Math.ceil(stats.boss*100)}><i style={{ width: `${stats.boss*100}%` }}/></div></div>}
       {(phase === 'playing' || phase === 'looting') && <Joystick field={field}/>}
       {phase === 'playing' && <><TouchActions field={field} stats={stats}/><div className="field-controls"><span>WASD 이동</span><span>클릭 사격</span><span>Space 구르기 · {stats.roll>0 ? `${stats.roll}초` : '준비'}</span><span>G 수류탄 {stats.grenades}</span></div></>}
       {phase === 'looting' && <div className="loot-banner">
-        <div role="status"><h2>웨이브 {stats.wave} 클리어!</h2><p>근처의 상자와 코인을 주우세요.</p></div>
+        <div role="status"><h2>웨이브 {stats.wave} 클리어!</h2><p>시간이 끝나면 남은 코인과 상자는 사라져요.</p></div>
         <span className="loot-clock" role="timer" aria-label="남은 보상 시간"><Timer size={17} aria-hidden="true"/> <b>{stats.lootSeconds}</b>초</span>
       </div>}
     </>}

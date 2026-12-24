@@ -32,16 +32,16 @@ export type UpgradeId = 'power' | 'tempo' | 'boots' | 'armor' | 'spread' | 'pier
 export const upgrades: { id: UpgradeId; name: string; detail: string; value: string }[] = [
   { id: 'power', name: '화력 증폭', detail: '한 발에 더 큰 피해를 줘요.', value: '피해량 +30%' },
   { id: 'tempo', name: '연사 속도', detail: '다음 발을 더 빠르게 쏠 수 있어요.', value: '사격 간격 −20%' },
-  { id: 'boots', name: '경량 전투화', detail: '좀비에게 포위되기 전에 빠져나와요.', value: '이동 속도 +16%' },
+  { id: 'boots', name: '이동 속도 증가', detail: '좀비에게 포위되기 전에 빠져나와요.', value: '이동 속도 +16%' },
   { id: 'armor', name: '보강 장갑', detail: '최대 체력이 늘고 체력도 회복해요.', value: '최대 체력 +25 · 회복 +25' },
   { id: 'spread', name: '산탄', detail: '다시 고르면 좌우 탄의 피해가 늘어요.', value: '좌우로 탄 1발씩 추가' },
   { id: 'pierce', name: '관통 탄환', detail: '한 줄로 몰린 좀비를 함께 맞혀요.', value: '최대 명중 수 +1' },
 ]
 
 export type Purchase = UpgradeId | 'grenades'
-export type Stats = { phase: Phase; wave: number; hp: number; maxHp: number; kills: number; remaining: number; elapsed: number; boss: number | null; choices: UpgradeId[]; cleared: number; heal: number; coinGain: number; coins: number; earned: number; score: number; grenades: number; roll: number; waveCoins: number; lootSeconds: number; canThrow: boolean; canResupply: boolean; purchase: Purchase | null; owned: Accessory[]; worn: Accessory[]; pet: Pet | null; ownedPets: Pet[]; petGuard: boolean; petNotice: PetNotice | null }
+export type Stats = { phase: Phase; wave: number; hp: number; maxHp: number; kills: number; remaining: number; elapsed: number; boss: number | null; choices: UpgradeId[]; cleared: number; heal: number; coinGain: number; coins: number; earned: number; score: number; grenades: number; roll: number; lootSeconds: number; canThrow: boolean; canResupply: boolean; purchase: Purchase | null; owned: Accessory[]; worn: Accessory[]; pet: Pet | null; ownedPets: Pet[]; petGuard: boolean; petNotice: PetNotice | null }
 export type Input = { move: Point; aim: Point | null; fire: boolean; auto: boolean; roll?: boolean; throw?: boolean }
-export type Cue = 'shot' | 'contact' | 'hit' | 'wave' | 'end' | 'heal' | 'coin' | 'blast' | 'roll' | 'guard'
+export type Cue = 'shot' | 'contact' | 'hit' | 'wave' | 'end' | 'heal' | 'coin' | 'blast' | 'roll' | 'guard' | 'charm'
 
 export const sizeOf = (type: EnemyType) => type === 'boss' ? 1.02 : type === 'tank' ? .69 : type === 'runner' ? .42 : .52
 const paceOf: Record<EnemyType,number> = { boss: 1.58, tank: 1.25, runner: 2.74, walker: 1.64 }
@@ -75,7 +75,6 @@ export class Survival {
   blast: (Point & { left: number }) | null = null
   rollLeft = 0
   rollCooldown = 0
-  waveCoins = 0
   private lootLeft = 0
   rollDir: Point = { x: 0,z: 1 }
   queue: EnemyType[] = []
@@ -97,6 +96,7 @@ export class Survival {
   petGuard = false
   private petNotice: PetNotice | null = null
   private petNoticeLeft = 0
+  private hiddenCharm: { point: Point; revealDelay: number | null } | null = null
   private touching = false
   private contactCooldown = 0
   private giftDrought = 0
@@ -114,7 +114,7 @@ export class Survival {
   stats(): Stats {
     const boss = this.enemies.find(enemy => enemy.type === 'boss')
     return { phase: this.phase, wave: this.wave, cleared: this.cleared, hp: Math.ceil(this.hp), maxHp: this.maxHp, kills: this.kills, elapsed: Math.floor(this.elapsed), remaining: this.phase === 'idle' ? 7 : this.queue.length + this.enemies.length, boss: boss ? boss.hp / boss.max : null, choices: this.choices, heal: this.healLeft > 0 ? this.healed : 0,
-      coins: this.coins, earned: this.earned, coinGain: this.coinLeft > 0 ? this.coinGain : 0, score: runScore(this.kills,this.cleared), grenades: this.grenades, roll: Math.max(0,Math.ceil(this.rollCooldown)), waveCoins: this.waveCoins, lootSeconds: Math.ceil(this.lootLeft), canThrow: this.grenades > 0 && !this.toss, canResupply: this.grenades < GRENADE_LIMIT, purchase: this.purchase, owned: this.owned, worn: this.worn,
+      coins: this.coins, earned: this.earned, coinGain: this.coinLeft > 0 ? this.coinGain : 0, score: runScore(this.kills,this.cleared), grenades: this.grenades, roll: Math.max(0,Math.ceil(this.rollCooldown)), lootSeconds: Math.ceil(this.lootLeft), canThrow: this.grenades > 0 && !this.toss, canResupply: this.grenades < GRENADE_LIMIT, purchase: this.purchase, owned: this.owned, worn: this.worn,
       pet: this.pet, ownedPets: this.ownedPets, petGuard: this.petGuard, petNotice: this.petNoticeLeft>0 ? this.petNotice : null }
   }
 
@@ -122,6 +122,10 @@ export class Survival {
 
   get giftReward() { return this.hp >= this.maxHp ? 'gold' : 'heart' }
   get canMove() { return this.phase === 'playing' || this.phase === 'looting' }
+  get revealedCharm() {
+    const charm=this.hiddenCharm
+    return this.phase!=='ended' && charm && charm.revealDelay!==null ? charm.point : null
+  }
 
   openUpgrades() {
     if (this.phase !== 'cleared') return
@@ -193,10 +197,11 @@ export class Survival {
   private startWave(wave: number) {
     this.wave = wave; this.phase = 'playing'; this.choices = []; this.purchase = null
     this.lootLeft = 0
-    this.enemies = []; this.shots = []; this.sparks = []; this.toss = null; this.blast = null; this.rollLeft = 0; this.rollCooldown = 0; this.waveCoins = 0
+    this.gifts = []; this.coinDrops = []
+    this.enemies = []; this.shots = []; this.sparks = []; this.toss = null; this.blast = null; this.rollLeft = 0; this.rollCooldown = 0
     if (wave === 1) {
       this.player = { x: .4, z: 2.2, angle: 2.64, step: 0 }
-      this.gifts = []; this.coinDrops = []; this.giftDrought = 0
+      this.giftDrought = 0
     }
     this.queue = Array.from({ length: 7 + (wave - 1) * 3 }, (_, i) => wave >= 4 && i % 7 === 5 ? 'tank' : wave >= 2 && i % 4 === 2 ? 'runner' : 'walker')
     if (wave % 5 === 0) this.queue.unshift('boss')
@@ -205,11 +210,30 @@ export class Survival {
     this.reinforcementSize = 2
     this.petGuard = this.pet==='bat'
     this.petNoticeLeft = 0
-    if (this.pet==='raccoon' && this.grenades<GRENADE_LIMIT) {
-      this.grenades++; this.petNotice='supply'; this.petNoticeLeft=2.6
-    }
+    this.hiddenCharm = this.pet==='raccoon' ? this.hideCharm() : null
     this.spawn()
     this.cue('wave')
+  }
+
+  private hideCharm() {
+    const {x,z}=this.player, offset=Math.random()*Math.PI*2
+    for (const radius of [6.4,4.9,3]) for (let i=0;i<16;i++) {
+      const angle=offset+i*Math.PI/8, point={ x:x+Math.sin(angle)*radius, z:z+Math.cos(angle)*radius }
+      if (fits(point,.55) && clearPath(this.player,point,.43)) return { point, revealDelay:null }
+    }
+    return null
+  }
+
+  private movePet(dt: number, dx: number, dz: number) {
+    if (!this.pet || !this.petTrail) return
+    const charm=this.pet==='raccoon' ? this.hiddenCharm : null
+    const tracking=this.petTrail.advance(dt,this.player,dx,dz,charm ? [charm.point] : fetchesCoins(this.pet) ? this.coinDrops : [])
+    if (!charm || !tracking) return
+    charm.revealDelay=(charm.revealDelay ?? .28)-dt
+    if (charm.revealDelay>0) return
+    const pet=this.petTrail.point
+    if ((charm.point.x-pet.x)**2+(charm.point.z-pet.z)**2>.65**2 || !clearPath(pet,charm.point,.03)) return
+    this.hiddenCharm=null; this.maxHp++; this.petNotice='charm'; this.petNoticeLeft=3.2; this.cue('charm')
   }
 
   private createEnemy(type: EnemyType, point: Point) {
@@ -254,7 +278,7 @@ export class Survival {
     const dx=next.x-p.x, dz=next.z-p.z
     p.step += Math.hypot(dx,dz) * 3.3
     p.x = next.x; p.z = next.z
-    if (this.pet) this.petTrail?.advance(dt,p,dx,dz,fetchesCoins(this.pet) ? this.coinDrops : [])
+    this.movePet(dt,dx,dz)
 
     if (!fighting) {
       if (rolling || moveLength > .1) p.angle = Math.atan2(movement.x,movement.z)
@@ -264,9 +288,7 @@ export class Survival {
       this.collectLoot(dt,false)
       this.lootLeft -= dt
       if (this.lootLeft <= 0) {
-        this.waveCoins = this.coinDrops.reduce((count,coin)=>count+coin.value,0)
-        this.coinDrops = []
-        if (this.waveCoins>0) this.gainCoins(this.waveCoins)
+        this.coinDrops = []; this.gifts = []; this.hiddenCharm = null
         this.phase = 'cleared'
       }
       return

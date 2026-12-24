@@ -85,11 +85,14 @@ kbd { font-size: 11px; font-weight: 850; display: grid; place-items: center; min
 .hud-pill strong { font-weight: 850; font-variant-numeric: tabular-nums; }
 .health { min-height: 39px; gap: 9px; }
 .health svg { color: #ff87a6; flex-shrink: 0; }
+.health strong { white-space: nowrap; }
+.health-max { color: #dac1e4; font-size: .9em; }
 .health-track { width: clamp(76px,14vw,164px); height: 10px; background: #49325b; border-radius: 12px; overflow: hidden; }
 .health-track i,.boss-hud i { height: 100%; display: block; border-radius: inherit; background: linear-gradient(90deg,#ff748e,#ffc180); }
 .hud-feedback { display: grid; justify-items: start; gap: 4px; }
 .hud-feedback span { display: flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid #fa9fc0; border-radius: 15px; background: #3b1738eb; color: #ffd8e8; font-size: 12px; font-weight: 820; font-variant-numeric: tabular-nums; }
 .hud-feedback .coin-feedback { color: #ffe28d; border-color: #d6a149; background: #392618f2; }
+.hud-feedback .charm-feedback { color: #b5fff1; border-color: #6caeab; background: #142d39f2; }
 .hud-wave { display: flex; align-items: baseline; gap: 9px; background: #0b0c24ad; border-radius: 8px; padding: 3px 9px 5px; }
 .hud-wave > strong { color: var(--gold); font-size: clamp(17px,2.5vw,26px); font-weight: 900; }
 .hud-wave > span { color: #f3eafa; font-size: 13px; white-space: nowrap; }
@@ -120,8 +123,6 @@ kbd { font-size: 11px; font-weight: 850; display: grid; place-items: center; min
 .dialog-cleared .clear-remaining { display: inline-block; padding: 4px 12px; border: 1px solid #bda2d55c; border-radius: 16px; background: #141126ed; color: #f4eafd; font-size: 13px; }
 .clear-remaining b { margin-inline-start: 3px; color: #ffdf95; font-variant-numeric: tabular-nums; }
 .clear-actions { display: grid; justify-items: center; gap: 10px; width: min(100%,340px); }
-.clear-actions .clear-coins { padding: 5px 10px; border-radius: 8px; background: #201429f5; }
-.clear-coins svg { flex: none; }
 .clear-actions .neon { width: min(100%,224px); min-height: 48px; }
 .character-dialog { width: min(640px,calc(100% - 22px)); padding: clamp(14px,3vw,28px); border: 1px solid #a77cda; border-radius: 16px; background: #1a102c; box-shadow: 0 0 36px #9c5aea52; text-align: left; }
 .character-dialog h2 { margin-bottom: 16px; color: #ffd184; font-size: clamp(29px,5vw,43px); }
