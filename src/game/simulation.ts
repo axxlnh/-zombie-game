@@ -8,7 +8,7 @@ export type { Point } from './arena'
 export type EnemyType = 'walker' | 'runner' | 'tank' | 'boss'
 export type Phase = 'idle' | 'playing' | 'looting' | 'paused' | 'cleared' | 'upgrade' | 'shop' | 'ended'
 export type Enemy = Point & { id: number; type: EnemyType; hp: number; max: number; speed: number; angle: number; flash: number; strike: number; stride: number; pace: number; via: Point | null }
-export type Shot = Point & { dx: number; dz: number; left: number; power: number; pierce: number; hit: number[] }
+export type Shot = Point & { dx: number; dz: number; left: number; power: number; pierce: number; hit: number[]; touch: boolean }
 export type Spark = Point & { life: number; boss: boolean }
 type Loot = Point & { id: number; life: number }
 export type Coin = Loot & { value: number }
@@ -25,7 +25,7 @@ const LOOT_TIME = 3, LOOT_RADIUS = 2.65, PICKUP_RADIUS = .58, LOOT_SPEED = 11
 const GRENADE_LIMIT = 8
 const ACTIVE_ENEMY_LIMIT = 46
 const SHOT_RANGE = 27, SHOT_SPEED = 29, MIN_SHOT_INTERVAL = .075
-const TOUCH_AIM_RANGE = 12, TOUCH_AIM_CONE = Math.PI / 20
+const TOUCH_AIM_RANGE = 14, TOUCH_AIM_CONE = Math.PI / 9, TOUCH_HIT_BONUS = .14
 const SPREAD_ANGLES = [-.22, .22]
 export const SHOT_LIMIT = (1+SPREAD_ANGLES.length)*Math.ceil(SHOT_RANGE/SHOT_SPEED/MIN_SHOT_INTERVAL)
 const reinforcementDelay = (wave: number) => Math.max(1.95,3.65-(wave-1)*.22)
@@ -541,12 +541,12 @@ export class Survival {
     const p = this.player, dx = Math.sin(p.angle), dz = Math.cos(p.angle)
     const x = p.x + dx*MUZZLE.forward + dz*MUZZLE.side, z = p.z + dz*MUZZLE.forward - dx*MUZZLE.side
     const angle = touch ? p.angle+this.touchShotAngle({x,z},dx,dz) : p.angle
-    this.shots.push({ x,z,dx: touch ? Math.sin(angle) : dx,dz: touch ? Math.cos(angle) : dz,left: SHOT_RANGE,power: this.damage,pierce: this.pierce,hit: [] })
+    this.shots.push({ x,z,dx: touch ? Math.sin(angle) : dx,dz: touch ? Math.cos(angle) : dz,left: SHOT_RANGE,power: this.damage,pierce: this.pierce,hit: [],touch })
     if (this.spread) {
       const power = this.damage*(.35+.15*(this.spread-1))
       for (const offset of SPREAD_ANGLES) {
         const spreadAngle = angle+offset
-        this.shots.push({ x,z,dx: Math.sin(spreadAngle),dz: Math.cos(spreadAngle),left: SHOT_RANGE,power,pierce: this.pierce,hit: [] })
+        this.shots.push({ x,z,dx: Math.sin(spreadAngle),dz: Math.cos(spreadAngle),left: SHOT_RANGE,power,pierce: this.pierce,hit: [],touch })
       }
     }
     this.cooldown = this.interval
@@ -557,10 +557,11 @@ export class Survival {
   private advanceShots(dt: number) {
     for (let idx=this.shots.length-1;idx>=0;idx--) {
       const shot = this.shots[idx], step = Math.min(shot.left,SHOT_SPEED*dt)
+      const padding = .14+(shot.touch ? TOUCH_HIT_BONUS : 0)
       const collisions: { enemy: Enemy; at: number }[] = []
       for (const enemy of this.enemies) {
         if (enemy.hp <= 0 || shot.hit.includes(enemy.id)) continue
-        const x=enemy.x-shot.x,z=enemy.z-shot.z,r=sizeOf(enemy.type)+.14
+        const x=enemy.x-shot.x,z=enemy.z-shot.z,r=sizeOf(enemy.type)+padding
         const along=x*shot.dx+z*shot.dz, across=x*shot.dz-z*shot.dx, ray=r*r-across*across
         if (ray < 0) continue
         const half=Math.sqrt(ray)
