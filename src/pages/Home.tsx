@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState, type PointerEvent, type ReactNode, type RefObject } from 'react'
 import { Bomb, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleDot, Coins, Crosshair, Crown, Footprints, Gamepad2, GitFork, Glasses, Heart, House, Lock, Mouse, Pause, Play, Ribbon, RotateCcw, Shield, Skull, Smartphone, Sparkles, Star, Timer, Trophy, VenetianMask, Volume2, VolumeX, Zap } from 'lucide-react'
 import type { Field } from '../game/field'
-import { AUTO_UPGRADE_WAVE, FIRST_WAVE_ENEMIES, SUPPLY_PRICE, UPGRADE_PRICE, upgrades, type Purchase, type Stats, type UpgradeId } from '../game/simulation'
+import { FIRST_WAVE_ENEMIES, SUPPLY_PRICE, UPGRADE_PRICE, upgrades, type Purchase, type Stats, type UpgradeId } from '../game/simulation'
 import { clock } from '../game/result'
 import { ArenaRank, RankedRunResult } from './ArenaRank'
 import { PersonalBest, ResultBest } from './PersonalBest'
@@ -132,33 +132,6 @@ function UpgradeShop({ stats, buy, equip, togglePet, next }: { stats: Stats; buy
   </>
 }
 
-function WaveClear({ stats, continueToUpgrades }: { stats: Stats; continueToUpgrades: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null), title = useRef<HTMLHeadingElement>(null)
-  const freshPress = useRef(false)
-  useEffect(() => {
-    const node = dialog.current
-    node?.showModal()
-    title.current?.focus({ preventScroll: true })
-    return () => { if (node?.open) node.close() }
-  }, [])
-
-  return <dialog ref={dialog} className="mission-dialog dialog-cleared" aria-labelledby="clear-title" aria-describedby="clear-remaining" onCancel={event => event.preventDefault()}>
-    <div className="clear-layout">
-      <div>
-        <h2 ref={title} tabIndex={-1} id="clear-title">웨이브 {stats.wave} 클리어!</h2>
-        <p id="clear-remaining" className="clear-remaining">남은 좀비 <b>{stats.remaining}</b></p>
-      </div>
-      <div className="clear-actions">
-        <button type="button" className="neon primary" onPointerDown={event => { freshPress.current = event.button === 0 }} onPointerCancel={() => { freshPress.current = false }} onClick={event => {
-          const deliberate = event.detail === 0 || freshPress.current
-          freshPress.current = false
-          if (deliberate) continueToUpgrades()
-        }}>계속하기 <ChevronRight size={19} aria-hidden="true"/></button>
-      </div>
-    </div>
-  </dialog>
-}
-
 function Overlay({ stats, select, buy, equip, togglePet, next, resume, restart, home, audio, toggleAudio, children }: { stats: Stats; select: (id: UpgradeId) => void; buy: (item: Purchase) => void; equip: (item: Accessory) => void; togglePet: (pet: Pet) => boolean; next: () => void; resume: () => void; restart: () => void; home: () => void; audio: boolean; toggleAudio: () => void; children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [confirm, setConfirm] = useState<'home' | 'restart' | null>(null)
@@ -281,16 +254,15 @@ export default function Home() {
             {stats.petNotice==='charm' && <span className="charm-feedback"><Heart size={14} aria-hidden="true"/> 체력 조각 발견 · 최대 체력 +1</span>}
             {stats.petNotice==='lure' && <span className="pet-feedback"><PetIcon pet="crow" size={14}/> 까마귀가 좀비를 유인했어요</span>}
           </div></div>
-        <div className="hud-right"><div className="hud-pill" aria-label={`처치 수 ${stats.kills}`}><Skull size={16} aria-hidden="true"/><strong data-testid="kills">{stats.kills}</strong></div><div className="hud-pill hud-coin" aria-label={`코인 ${stats.coins}개`}><Coins size={16} aria-hidden="true"/><strong data-testid="coins">{stats.coins}</strong></div><div className="hud-pill hud-time" aria-label={`생존 시간 ${clock(stats.elapsed)}`}><Timer size={16} aria-hidden="true"/><strong>{clock(stats.elapsed)}</strong></div><button type="button" className="hud-pause" onClick={resume} disabled={phase === 'cleared'} aria-label="일시 정지"><Pause size={18} aria-hidden="true"/></button></div>
+        <div className="hud-right"><div className="hud-pill" aria-label={`처치 수 ${stats.kills}`}><Skull size={16} aria-hidden="true"/><strong data-testid="kills">{stats.kills}</strong></div><div className="hud-pill hud-coin" aria-label={`코인 ${stats.coins}개`}><Coins size={16} aria-hidden="true"/><strong data-testid="coins">{stats.coins}</strong></div><div className="hud-pill hud-time" aria-label={`생존 시간 ${clock(stats.elapsed)}`}><Timer size={16} aria-hidden="true"/><strong>{clock(stats.elapsed)}</strong></div><button type="button" className="hud-pause" onClick={resume} aria-label="일시 정지"><Pause size={18} aria-hidden="true"/></button></div>
       </div>
       {stats.boss !== null && <div className="boss-hud"><span><Skull size={15} aria-hidden="true"/> 보스 좀비</span><div role="progressbar" aria-label="보스 체력" aria-valuenow={Math.ceil(stats.boss*100)}><i style={{ width: `${stats.boss*100}%` }}/></div></div>}
       {phase === 'playing' && <><TouchActions field={field} stats={stats}/><div className="field-controls"><span>WASD 이동</span><span>클릭 사격</span><span>Space 구르기 · {stats.roll>0 ? `${stats.roll}초` : '준비'}</span><span>G 수류탄 {stats.grenades}</span></div></>}
       {phase === 'looting' && <div className="loot-banner">
-        <div role="status"><h2>웨이브 {stats.wave} 클리어!</h2><p>{stats.wave === AUTO_UPGRADE_WAVE ? '코인과 상자를 주우세요. 시간이 끝나면 무료 강화가 열려요.' : '시간이 끝나면 남은 코인과 상자는 사라져요.'}</p></div>
+        <div role="status"><h2>웨이브 {stats.wave} 클리어!</h2><p>코인과 상자를 주우세요. 시간이 끝나면 무료 강화가 열려요.</p></div>
         <span className="loot-clock" role="timer" aria-label="남은 보상 시간"><Timer size={17} aria-hidden="true"/> <b>{stats.lootSeconds}</b>초</span>
       </div>}
     </>}
-    {phase === 'cleared' && <WaveClear stats={stats} continueToUpgrades={()=>field.current?.openUpgrades()}/>}
     {(phase === 'paused' || phase === 'upgrade' || phase === 'shop' || phase === 'ended') && <Overlay key={phase} stats={stats} select={select} buy={buy} equip={equip} togglePet={togglePet} next={next} resume={resume} restart={restart} home={home} audio={audio} toggleAudio={toggleAudio}>
       {phase === 'ended' && (import.meta.env.LOCAL_RECORDS
         ? <RunResult stats={stats} restart={restart} home={home}>{bestResult && <ResultBest result={bestResult}/>}</RunResult>
