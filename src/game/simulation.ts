@@ -25,6 +25,7 @@ const LOOT_TIME = 3, LOOT_RADIUS = 2.65, PICKUP_RADIUS = .58, LOOT_SPEED = 11
 const GRENADE_LIMIT = 8
 const ACTIVE_ENEMY_LIMIT = 46
 const SHOT_RANGE = 27, SHOT_SPEED = 29, MIN_SHOT_INTERVAL = .075
+const TOUCH_AIM_RANGE = 12, TOUCH_AIM_CONE = Math.PI / 20
 const SPREAD_ANGLES = [-.22, .22]
 export const SHOT_LIMIT = (1+SPREAD_ANGLES.length)*Math.ceil(SHOT_RANGE/SHOT_SPEED/MIN_SHOT_INTERVAL)
 const reinforcementDelay = (wave: number) => Math.max(1.95,3.65-(wave-1)*.22)
@@ -126,7 +127,8 @@ export class Survival {
 
   checkpoint(look: WaveCheckpoint['look']): WaveCheckpoint {
     const progress=Object.fromEntries(progressKeys.map(key=>[key,this[key]])) as WaveCheckpoint['progress']
-    return { wave:this.wave, look, progress, owned:[...this.owned], worn:[...this.worn], ownedPets:[...this.ownedPets], pet:this.pet }
+    return { wave:this.wave, look, progress, owned:[...this.owned], worn:[...this.worn], ownedPets:[...this.ownedPets], pet:this.pet,
+      ...(this.phase==='shop' ? { shop:{ choices:[...this.choices], purchase:this.purchase } } : {}) }
   }
 
   restore(save: WaveCheckpoint) {
@@ -134,6 +136,15 @@ export class Survival {
     this.cleared=save.wave-1
     this.owned=[...save.owned]; this.worn=[...save.worn]; this.ownedPets=[...save.ownedPets]; this.pet=save.pet
     if (this.pet) { this.petTrail=new PetTrail(); this.petTrail.place(this.player) }
+    const shop=save.shop
+    if (shop) {
+      const choices=upgrades.map(({id})=>id).filter(id=>shop.choices.includes(id))
+      if (choices.length===5) {
+        this.wave=save.wave; this.cleared=save.wave; this.phase='shop'; this.enemies=[]; this.choices=choices
+        this.purchase=shop.purchase==='grenades' ? 'grenades' : choices.find(id=>id===shop.purchase) ?? null
+        return
+      }
+    }
     this.startWave(save.wave)
   }
 
@@ -359,7 +370,7 @@ export class Survival {
       p.angle = Math.atan2(x,z) - Math.asin(Math.min(.85,MUZZLE.side/Math.hypot(x,z)))
     }
     else if (moveLength > .1) p.angle = Math.atan2(input.move.x, input.move.z)
-    if ((aim || input.forward) && input.fire && !rolling && this.cooldown <= 0) this.shoot()
+    if ((aim || input.forward) && input.fire && !rolling && this.cooldown <= 0) this.shoot(input.forward === true)
     if (input.throw && this.grenades && !this.toss) this.throwAt(tossAim)
 
     let touching = false
@@ -512,15 +523,30 @@ export class Survival {
     this.sparks.push({ x: enemy.x,z: enemy.z,life: enemy.hp <= 0 ? .31 : .15,boss: enemy.type === 'boss' })
   }
 
-  private shoot() {
+  private touchShotAngle(origin: Point, dx: number, dz: number) {
+    let correction = 0, best = TOUCH_AIM_CONE
+    for (const enemy of this.enemies) {
+      if (enemy.hp <= 0) continue
+      const x=enemy.x-origin.x, z=enemy.z-origin.z
+      const distance=x*x+z*z, forward=x*dx+z*dz
+      if (forward<=0 || distance>TOUCH_AIM_RANGE**2) continue
+      const offset=Math.atan2(x*dz-z*dx,forward), error=Math.abs(offset)
+      if (error>=best || !clearPath(origin,enemy,.04)) continue
+      best=error; correction=offset
+    }
+    return correction
+  }
+
+  private shoot(touch = false) {
     const p = this.player, dx = Math.sin(p.angle), dz = Math.cos(p.angle)
     const x = p.x + dx*MUZZLE.forward + dz*MUZZLE.side, z = p.z + dz*MUZZLE.forward - dx*MUZZLE.side
-    this.shots.push({ x,z,dx,dz,left: SHOT_RANGE,power: this.damage,pierce: this.pierce,hit: [] })
+    const angle = touch ? p.angle+this.touchShotAngle({x,z},dx,dz) : p.angle
+    this.shots.push({ x,z,dx: touch ? Math.sin(angle) : dx,dz: touch ? Math.cos(angle) : dz,left: SHOT_RANGE,power: this.damage,pierce: this.pierce,hit: [] })
     if (this.spread) {
       const power = this.damage*(.35+.15*(this.spread-1))
       for (const offset of SPREAD_ANGLES) {
-        const angle = p.angle+offset
-        this.shots.push({ x,z,dx: Math.sin(angle),dz: Math.cos(angle),left: SHOT_RANGE,power,pierce: this.pierce,hit: [] })
+        const spreadAngle = angle+offset
+        this.shots.push({ x,z,dx: Math.sin(spreadAngle),dz: Math.cos(spreadAngle),left: SHOT_RANGE,power,pierce: this.pierce,hit: [] })
       }
     }
     this.cooldown = this.interval

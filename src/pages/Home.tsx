@@ -229,20 +229,17 @@ export default function Home() {
         if (import.meta.env.LOCAL_RECORDS && nextStats.phase === 'ended' && lastPhase !== 'ended') setBestResult(saveBest(nextStats))
         lastPhase = nextStats.phase
         setStats(nextStats)
-      },damageTint.current)
+      },damageTint.current,save=>{ if (saveCheckpoint(save)) setCheckpoint(save) })
       setStatus('ready')
     }).catch(() => { if (active) setStatus('failed') })
     return () => { active = false; field.current?.dispose(); field.current = null }
   }, [])
 
   const focusStage = () => window.requestAnimationFrame(() => stage.current?.focus({ preventScroll: true }))
-  const remember = (save?: WaveCheckpoint) => {
-    if (save && saveCheckpoint(save)) setCheckpoint(save)
-  }
   const start = (look: Look, saved?: WaveCheckpoint) => {
     chosen.current=look; setChoosing(false)
     if (!import.meta.env.LOCAL_RECORDS) runId.current=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('')
-    field.current?.sound(audio); remember(field.current?.start(look,saved)); focusStage()
+    field.current?.sound(audio); field.current?.start(look,saved); focusStage()
   }
   const toggleAudio = () => { field.current?.sound(!audio); setAudio(!audio) }
   const resume = () => { field.current?.pause(); focusStage() }
@@ -250,7 +247,7 @@ export default function Home() {
   const buy = (item: Purchase) => field.current?.buy(item)
   const equip = (item: Accessory) => field.current?.accessory(item)
   const togglePet = (pet: Pet) => field.current?.pet(pet) ?? false
-  const next = () => { remember(field.current?.next()); focusStage() }
+  const next = () => { field.current?.next(); focusStage() }
   const home = () => { field.current?.home(); window.requestAnimationFrame(() => startButton.current?.focus({ preventScroll: true })) }
   const restart = () => start(chosen.current)
   const openRecords = () => setRanking(true)
@@ -263,7 +260,7 @@ export default function Home() {
         <p className="title-kicker"><i/> 밤의 폐허 광장 <i/></p>
         <div className="game-logo"><Crest/><h1><span>좀비</span> <span>아케이드</span></h1><span className="logo-controller"><Gamepad2 size={29} strokeWidth={2.1} aria-hidden="true"/></span></div>
         <p className="title-tagline"><span aria-hidden="true">//</span> 쏘고, 구르고, 끝까지 버텨라. <span aria-hidden="true">//</span></p>
-        {checkpoint && status === 'ready' && <button type="button" className="neon primary start" onClick={()=>start(checkpoint.look,checkpoint)}><Play size={24} fill="currentColor" aria-hidden="true"/> {checkpoint.wave}웨이브 이어하기</button>}
+        {checkpoint && status === 'ready' && <button type="button" className="neon primary start" onClick={()=>start(checkpoint.look,checkpoint)}><Play size={24} fill="currentColor" aria-hidden="true"/> {checkpoint.shop ? `${checkpoint.wave}웨이브 보급소 이어하기` : `${checkpoint.wave}웨이브 이어하기`}</button>}
         <button ref={startButton} type="button" className={checkpoint && status === 'ready' ? 'neon title-rank' : 'neon primary start'} disabled={status !== 'ready'} onClick={()=>setChoosing(true)}>{checkpoint && status === 'ready' ? <RotateCcw size={18} aria-hidden="true"/> : <Play size={24} fill="currentColor" aria-hidden="true"/>} {status === 'loading' ? '전장 불러오는 중…' : status === 'failed' ? '전장을 열 수 없어요' : checkpoint ? '새 게임 시작' : '게임 시작'}</button>
         <button type="button" className="neon title-rank" onClick={openRecords}><Trophy size={18} aria-hidden="true"/> {import.meta.env.LOCAL_RECORDS ? '내 최고 기록' : '생존 순위표'}</button>
         {status === 'failed' && <p className="stage-error" role="status">다른 브라우저에서 열거나 하드웨어 가속 설정을 확인해 주세요.</p>}
