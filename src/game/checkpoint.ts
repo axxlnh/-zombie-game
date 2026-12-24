@@ -6,7 +6,7 @@ export const progressKeys = ['hp','maxHp','kills','elapsed','damage','speed','in
 export type WaveCheckpoint = {
   wave: number; look: Look; progress: Record<typeof progressKeys[number],number>
   owned: Accessory[]; worn: Accessory[]; ownedPets: Pet[]; pet: Pet | null
-  shop?: { choices: string[]; purchase: string | null }
+  shop?: { choices: string[]; purchase: string | null; resupplied?: boolean }
 }
 
 export function readCheckpoint(): WaveCheckpoint | null {
@@ -23,6 +23,7 @@ export function readCheckpoint(): WaveCheckpoint | null {
     if (!Array.isArray(worn) || !worn.every(id=>owned.includes(id))) return null
     if (!Array.isArray(ownedPets) || !ownedPets.every(id=>petIds.includes(id)) || (pet!==null && !ownedPets.includes(pet))) return null
     if (shop !== undefined && (!shop || !Array.isArray(shop.choices) || shop.choices.length !== 5 || !shop.choices.every(id=>typeof id==='string') || (shop.purchase!==null && typeof shop.purchase!=='string'))) return null
+    if (shop?.resupplied!==undefined && typeof shop.resupplied!=='boolean') return null
     return value
   } catch { return null }
 }

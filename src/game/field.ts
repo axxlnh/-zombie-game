@@ -270,7 +270,7 @@ export function createField(host: HTMLElement, report: (stats: Stats) => void, d
   const sync = (force = false) => {
     const state = game.stats()
     const token = `${state.phase}/${state.wave}/${state.hp}/${state.kills}/${state.remaining}/${Math.round((state.boss ?? -1)*100)}/${state.elapsed}/${state.heal}/${state.coins}/${state.coinGain}/${state.grenades}/${state.roll}/${state.canThrow}/${state.purchase}/${state.lootSeconds}`
-    const signature = `${token}/${state.maxHp}/${state.pet}/${state.petGuard}/${state.crowReady}/${state.petNotice}`
+    const signature = `${token}/${state.resupplied}/${state.maxHp}/${state.pet}/${state.petGuard}/${state.crowReady}/${state.petNotice}`
     if (signature === snapshot && !force) return
     snapshot = signature; report(state)
   }
