@@ -23,6 +23,7 @@ export const BLAST_RADIUS = 3.5
 export const ZOMBIE_HIT_TIME = .18
 export const FIRST_WAVE_ENEMIES = 6
 const LOOT_TIME = 3, LOOT_RADIUS = 2.65, PICKUP_RADIUS = .58, LOOT_SPEED = 11
+export const AUTO_UPGRADE_WAVE = 5
 const GRENADE_LIMIT = 8
 const ACTIVE_ENEMY_LIMIT = 46
 const SHOT_RANGE = 27, SHOT_SPEED = 29, MIN_SHOT_INTERVAL = .075
@@ -343,6 +344,7 @@ export class Survival {
       if (this.lootLeft <= 0) {
         this.coinDrops = []; this.gifts = []; this.hiddenCharm = null; this.crowLure = null
         this.phase = 'cleared'
+        if (this.wave === AUTO_UPGRADE_WAVE) this.openUpgrades()
       }
       return
     }
@@ -414,7 +416,7 @@ export class Survival {
     if (this.hp <= 0) { this.phase = 'ended'; this.cue('end') }
     else if (!this.enemies.length && !this.queue.length && !this.toss && (!this.blast || this.blast.left < .11)) {
       this.cleared = this.wave
-      this.shots = []; this.lootLeft = LOOT_TIME
+      this.shots = []; this.lootLeft = this.wave === AUTO_UPGRADE_WAVE ? 5 : LOOT_TIME
       this.phase = 'looting'; this.cue('wave')
     }
   }

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState, type PointerEvent, type ReactNode, type RefObject } from 'react'
 import { Bomb, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleDot, Coins, Crosshair, Crown, Footprints, Gamepad2, GitFork, Glasses, Heart, House, Lock, Mouse, Pause, Play, Ribbon, RotateCcw, Shield, Skull, Smartphone, Sparkles, Star, Timer, Trophy, VenetianMask, Volume2, VolumeX, Zap } from 'lucide-react'
 import type { Field } from '../game/field'
-import { FIRST_WAVE_ENEMIES, SUPPLY_PRICE, UPGRADE_PRICE, upgrades, type Purchase, type Stats, type UpgradeId } from '../game/simulation'
+import { AUTO_UPGRADE_WAVE, FIRST_WAVE_ENEMIES, SUPPLY_PRICE, UPGRADE_PRICE, upgrades, type Purchase, type Stats, type UpgradeId } from '../game/simulation'
 import { clock } from '../game/result'
 import { ArenaRank, RankedRunResult } from './ArenaRank'
 import { PersonalBest, ResultBest } from './PersonalBest'
@@ -286,7 +286,7 @@ export default function Home() {
       {stats.boss !== null && <div className="boss-hud"><span><Skull size={15} aria-hidden="true"/> 보스 좀비</span><div role="progressbar" aria-label="보스 체력" aria-valuenow={Math.ceil(stats.boss*100)}><i style={{ width: `${stats.boss*100}%` }}/></div></div>}
       {phase === 'playing' && <><TouchActions field={field} stats={stats}/><div className="field-controls"><span>WASD 이동</span><span>클릭 사격</span><span>Space 구르기 · {stats.roll>0 ? `${stats.roll}초` : '준비'}</span><span>G 수류탄 {stats.grenades}</span></div></>}
       {phase === 'looting' && <div className="loot-banner">
-        <div role="status"><h2>웨이브 {stats.wave} 클리어!</h2><p>시간이 끝나면 남은 코인과 상자는 사라져요.</p></div>
+        <div role="status"><h2>웨이브 {stats.wave} 클리어!</h2><p>{stats.wave === AUTO_UPGRADE_WAVE ? '코인과 상자를 주우세요. 시간이 끝나면 무료 강화가 열려요.' : '시간이 끝나면 남은 코인과 상자는 사라져요.'}</p></div>
         <span className="loot-clock" role="timer" aria-label="남은 보상 시간"><Timer size={17} aria-hidden="true"/> <b>{stats.lootSeconds}</b>초</span>
       </div>}
     </>}
