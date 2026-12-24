@@ -17,6 +17,9 @@ export const accessories = {
   glasses: { name: '선글라스', wave: 2, price: 6, slot: 'eyes', color: '#aebcff' },
   necklace: { name: '별 목걸이', wave: 3, price: 8, slot: 'neck', color: '#ffda83' },
   cap: { name: '네온 모자', wave: 4, price: 10, slot: 'head', color: '#8ff5db' },
+  mask: { name: '고양이 마스크', wave: 1, price: 8, slot: 'face', color: '#ffa9c9' },
+  clip: { name: '별빛 헤어핀', wave: 2, price: 12, slot: 'pin', color: '#cbacff' },
+  crown: { name: '밤광장의 왕관', wave: 5, price: 500, slot: 'head', color: '#ffda83' },
 } as const
 export type Accessory = keyof typeof accessories
 export const outfitIds = Object.keys(outfits) as Outfit[]

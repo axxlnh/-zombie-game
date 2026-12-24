@@ -1,5 +1,6 @@
 import { clearPath, fits, LIMIT, Routes, type Point } from './arena'
 import { slidePastBodies } from './movement'
+import { fetchesCoins, PET_PRICE, petIds, PetTrail, type Pet, type PetNotice } from './pets'
 import { runScore } from './scoring'
 import { accessories, MUZZLE, type Accessory } from './wardrobe'
 export type { Point } from './arena'
@@ -38,9 +39,9 @@ export const upgrades: { id: UpgradeId; name: string; detail: string; value: str
 ]
 
 export type Purchase = UpgradeId | 'grenades'
-export type Stats = { phase: Phase; wave: number; hp: number; maxHp: number; kills: number; remaining: number; elapsed: number; boss: number | null; choices: UpgradeId[]; cleared: number; heal: number; coinGain: number; coins: number; earned: number; score: number; grenades: number; roll: number; waveCoins: number; lootSeconds: number; canThrow: boolean; canResupply: boolean; purchase: Purchase | null; owned: Accessory[]; worn: Accessory[] }
+export type Stats = { phase: Phase; wave: number; hp: number; maxHp: number; kills: number; remaining: number; elapsed: number; boss: number | null; choices: UpgradeId[]; cleared: number; heal: number; coinGain: number; coins: number; earned: number; score: number; grenades: number; roll: number; waveCoins: number; lootSeconds: number; canThrow: boolean; canResupply: boolean; purchase: Purchase | null; owned: Accessory[]; worn: Accessory[]; pet: Pet | null; ownedPets: Pet[]; petGuard: boolean; petNotice: PetNotice | null }
 export type Input = { move: Point; aim: Point | null; fire: boolean; auto: boolean; roll?: boolean; throw?: boolean }
-export type Cue = 'shot' | 'contact' | 'hit' | 'wave' | 'end' | 'heal' | 'coin' | 'blast' | 'roll'
+export type Cue = 'shot' | 'contact' | 'hit' | 'wave' | 'end' | 'heal' | 'coin' | 'blast' | 'roll' | 'guard'
 
 export const sizeOf = (type: EnemyType) => type === 'boss' ? 1.02 : type === 'tank' ? .69 : type === 'runner' ? .42 : .52
 const paceOf: Record<EnemyType,number> = { boss: 1.58, tank: 1.25, runner: 2.74, walker: 1.64 }
@@ -90,6 +91,12 @@ export class Survival {
   purchase: Purchase | null = null
   owned: Accessory[] = []
   worn: Accessory[] = []
+  pet: Pet | null = null
+  ownedPets: Pet[] = []
+  petTrail: PetTrail | null = null
+  petGuard = false
+  private petNotice: PetNotice | null = null
+  private petNoticeLeft = 0
   private touching = false
   private contactCooldown = 0
   private giftDrought = 0
@@ -107,7 +114,8 @@ export class Survival {
   stats(): Stats {
     const boss = this.enemies.find(enemy => enemy.type === 'boss')
     return { phase: this.phase, wave: this.wave, cleared: this.cleared, hp: Math.ceil(this.hp), maxHp: this.maxHp, kills: this.kills, elapsed: Math.floor(this.elapsed), remaining: this.phase === 'idle' ? 7 : this.queue.length + this.enemies.length, boss: boss ? boss.hp / boss.max : null, choices: this.choices, heal: this.healLeft > 0 ? this.healed : 0,
-      coins: this.coins, earned: this.earned, coinGain: this.coinLeft > 0 ? this.coinGain : 0, score: runScore(this.kills,this.cleared), grenades: this.grenades, roll: Math.max(0,Math.ceil(this.rollCooldown)), waveCoins: this.waveCoins, lootSeconds: Math.ceil(this.lootLeft), canThrow: this.grenades > 0 && !this.toss, canResupply: this.grenades < GRENADE_LIMIT, purchase: this.purchase, owned: this.owned, worn: this.worn }
+      coins: this.coins, earned: this.earned, coinGain: this.coinLeft > 0 ? this.coinGain : 0, score: runScore(this.kills,this.cleared), grenades: this.grenades, roll: Math.max(0,Math.ceil(this.rollCooldown)), waveCoins: this.waveCoins, lootSeconds: Math.ceil(this.lootLeft), canThrow: this.grenades > 0 && !this.toss, canResupply: this.grenades < GRENADE_LIMIT, purchase: this.purchase, owned: this.owned, worn: this.worn,
+      pet: this.pet, ownedPets: this.ownedPets, petGuard: this.petGuard, petNotice: this.petNoticeLeft>0 ? this.petNotice : null }
   }
 
   start() { this.startWave(1) }
@@ -151,6 +159,21 @@ export class Survival {
     this.worn=this.worn.includes(id) ? this.worn.filter(other=>other!==id) : [...this.worn.filter(other=>accessories[other].slot!==item.slot),id]
   }
 
+  togglePet(id: Pet) {
+    if (this.phase!=='shop' || !petIds.includes(id)) return false
+    if (!this.ownedPets.includes(id)) {
+      if (this.coins<PET_PRICE) return false
+      this.coins-=PET_PRICE; this.ownedPets=[...this.ownedPets,id]; this.cue('coin')
+    }
+    this.pet=this.pet===id ? null : id
+    this.petGuard=false; this.petNoticeLeft=0
+    if (this.pet) {
+      this.petTrail ??= new PetTrail()
+      this.petTrail.place(this.player)
+    }
+    return true
+  }
+
   next() { if (this.phase === 'shop') this.startWave(this.wave+1) }
 
   private applyUpgrade(id: UpgradeId) {
@@ -180,6 +203,11 @@ export class Survival {
     this.cooldown = 0; this.hurt = 0; this.knock = 0; this.muzzle = 0; this.spawnIn = reinforcementDelay(wave)
     this.touching = false; this.contactCooldown = 0
     this.reinforcementSize = 2
+    this.petGuard = this.pet==='bat'
+    this.petNoticeLeft = 0
+    if (this.pet==='raccoon' && this.grenades<GRENADE_LIMIT) {
+      this.grenades++; this.petNotice='supply'; this.petNoticeLeft=2.6
+    }
     this.spawn()
     this.cue('wave')
   }
@@ -212,7 +240,7 @@ export class Survival {
     if (fighting) this.elapsed += dt
     else dt = Math.min(dt,this.lootLeft)
     this.cooldown -= dt; this.hurt -= dt; this.knock -= dt; this.muzzle -= dt; this.healLeft -= dt; this.coinLeft -= dt; this.rollCooldown -= dt
-    this.contactCooldown -= dt
+    this.contactCooldown -= dt; this.petNoticeLeft -= dt
     const p = this.player
     const moveLength = Math.hypot(input.move.x,input.move.z)
     if (fighting && input.roll && this.rollCooldown <= 0) {
@@ -220,11 +248,13 @@ export class Survival {
       this.rollLeft = ROLL_TIME; this.rollCooldown = 2.2; this.cue('roll')
     }
     const rolling = this.rollLeft > 0
-    const movement = rolling ? this.rollDir : input.move, distance = rolling ? Math.min(dt,this.rollLeft)*11.5 : dt*this.speed
+    const movement = rolling ? this.rollDir : input.move, distance = rolling ? Math.min(dt,this.rollLeft)*11.5 : dt*this.speed*(this.pet==='rabbit' ? 1.12 : 1)
     const bodies = moveLength>0 || rolling ? this.enemies.map(enemy=>({ x:enemy.x,z:enemy.z,radius:sizeOf(enemy.type) })) : []
     const next = slidePastBodies(p,movement.x*distance,movement.z*distance,PLAYER_RADIUS,bodies)
-    p.step += Math.hypot(next.x - p.x, next.z - p.z) * 3.3
+    const dx=next.x-p.x, dz=next.z-p.z
+    p.step += Math.hypot(dx,dz) * 3.3
     p.x = next.x; p.z = next.z
+    if (this.pet) this.petTrail?.advance(dt,p,dx,dz,fetchesCoins(this.pet) ? this.coinDrops : [])
 
     if (!fighting) {
       if (rolling || moveLength > .1) p.angle = Math.atan2(movement.x,movement.z)
@@ -282,9 +312,13 @@ export class Survival {
       const dist = Math.hypot(p.x-enemy.x,p.z-enemy.z)
       if (dist<reach+(this.touching ? .09 : .025) && clearPath(enemy,p,.05)) touching=true
       if (!rolling && dist < reach + .11 && enemy.strike <= 0 && this.knock <= 0 && clearPath(enemy,p,.1)) {
-        this.hp = Math.max(0, this.hp - (enemy.type === 'boss' ? 28 : enemy.type === 'tank' ? 18 : enemy.type === 'runner' ? 9 : 12))
-        this.hurt = .27; this.knock = .36; enemy.strike = enemy.type === 'boss' ? .8 : .73
-        this.cue('hit')
+        this.knock = .36; enemy.strike = enemy.type === 'boss' ? .8 : .73
+        if (this.petGuard) {
+          this.petGuard=false; this.petNotice='guard'; this.petNoticeLeft=2.6; this.cue('guard')
+        } else {
+          this.hp = Math.max(0, this.hp - (enemy.type === 'boss' ? 28 : enemy.type === 'tank' ? 18 : enemy.type === 'runner' ? 9 : 12))
+          this.hurt = .27; this.cue('hit')
+        }
       }
     }
     if (touching && !this.touching && this.contactCooldown<=0) { this.contactCooldown=.28; this.cue('contact') }
@@ -361,10 +395,12 @@ export class Survival {
         this.hp+=this.healed; this.healLeft=1.15; this.cue('heal')
       }
     }
+    const collector = fetchesCoins(this.pet) ? this.petTrail?.point : null
     for (let i=this.coinDrops.length-1;i>=0;i--) {
       const coin = this.coinDrops[i]
       if (expire && (coin.life-=dt)<=0) { this.coinDrops.splice(i,1); continue }
-      if (!pull(coin)) continue
+      const petPickup = collector && (collector.x-coin.x)**2+(collector.z-coin.z)**2<.91**2 && clearPath(coin,collector,.03)
+      if (!petPickup && !pull(coin)) continue
       this.coinDrops.splice(i,1); this.gainCoins(coin.value)
     }
   }

@@ -73,6 +73,33 @@ export function makeAvatar() {
   const necklace = new T.Group(), gold = surface('#ffd16f','#a96824'); body.add(necklace)
   for (const s of [-1,1]) block(necklace,gold,s*.086,1.112,.249,.036,.158,.03).rotation.z=-s*.6
   block(necklace,gold,0,1.034,.255,.093,.091,.049).rotation.z=Math.PI/4
+  const mask = new T.Group(), maskPink = surface('#f8a1c4'), maskInk = surface('#703952')
+  mask.name='accessory-mask'; mask.position.set(0,-.116,.222); head.add(mask)
+  softBlock(mask,maskPink,0,-.009,0,.326,.133,.085)
+  block(mask,maskInk,0,.004,.047,.036,.026,.014).rotation.z=Math.PI/4
+  for (const s of [-1,1]) {
+    softBlock(mask,maskPink,s*.159,.008,-.074,.062,.025,.187)
+    block(mask,maskInk,s*.084,.002,.044,.049,.012,.012).rotation.z=s*.17
+    block(mask,maskInk,s*.081,-.024,.044,.042,.011,.012).rotation.z=-s*.2
+  }
+  const clip = new T.Group(), lilac = surface('#c6a3ff','#50368a'), pearl = surface('#ffead6')
+  clip.name='accessory-clip'; clip.position.set(-.185,.114,.226); clip.rotation.z=-.24; head.add(clip)
+  block(clip,lilac,0,0,0,.158,.042,.065)
+  block(clip,pearl,-.044,.01,.038,.061,.062,.027).rotation.z=Math.PI/4
+  block(clip,pearl,.045,-.003,.038,.034,.035,.022).rotation.z=Math.PI/4
+  const crown = new T.Group(), bright = surface('#ffdd83','#916321'), jewel = surface('#dd6cf3','#71328f'), band = surface('#b5752f')
+  crown.name='accessory-crown'; crown.position.set(0,.224,-.008); head.add(crown)
+  for (const s of [-1,1]) {
+    softBlock(crown,band,0,.024,s*.188,.487,.095,.088)
+    softBlock(crown,band,s*.207,.024,0,.085,.095,.396)
+    softBlock(crown,bright,0,.073,s*.192,.477,.065,.078)
+    softBlock(crown,bright,s*.207,.073,0,.085,.065,.394)
+    block(crown,bright,s*.182,.129,.193,.111,.115,.075).rotation.z=Math.PI/4
+    block(crown,bright,s*.19,.131,-.191,.095,.095,.074).rotation.z=Math.PI/4
+    softBlock(crown,jewel,s*.175,.074,.235,.048,.045,.023)
+  }
+  block(crown,bright,0,.158,.203,.176,.176,.092).rotation.z=Math.PI/4
+  block(crown,jewel,0,.14,.245,.09,.09,.048).rotation.z=Math.PI/4
 
   // The grip and right palm share an anchor; the support hand touches the fore-end.
   const grip = new T.Group(), metal = surface('#343550'), accent = surface('#96b7dd')
@@ -101,8 +128,9 @@ export function makeAvatar() {
     skirt.visible=female; hood.visible=look.outfit==='street'; hairFace.visible=female; capFace.visible=!female
     uniform.visible=look.outfit==='patrol'; bomber.visible=look.outfit==='neon'; hoodie.visible=look.outfit==='street'
     ribbon.visible=worn.includes('ribbon'); glasses.visible=worn.includes('glasses'); necklace.visible=worn.includes('necklace')
+    mask.visible=worn.includes('mask'); clip.visible=worn.includes('clip'); crown.visible=worn.includes('crown')
     const neon = worn.includes('cap')
-    hat.visible=neon || (!female && !ribbon.visible)
+    hat.visible=neon || (!female && !ribbon.visible && !crown.visible)
     capMat.color.set(neon ? '#64ddbd' : '#df5655'); capBrim.color.set(neon ? '#2e8b83' : '#b33848')
   }
   return { actor,body,left,right,torso,cloth:jacket,lit,barrel,setLook }
