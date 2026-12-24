@@ -26,7 +26,7 @@ const LOOT_TIME = 5, LOOT_RADIUS = 2.65, PICKUP_RADIUS = .58, LOOT_SPEED = 11
 const GRENADE_LIMIT = 8
 const ACTIVE_ENEMY_LIMIT = 46
 const SHOT_RANGE = 27, SHOT_SPEED = 29, MIN_SHOT_INTERVAL = .075
-const TOUCH_AIM_RANGE = 17, TOUCH_AIM_CONE = 52.283*Math.PI/180, TOUCH_NEAR_RANGE = 4.5, TOUCH_HIT_BONUS = .26
+const TOUCH_AIM_RANGE = 17, TOUCH_AIM_CONE = 49.66885*Math.PI/180, TOUCH_NEAR_RANGE = 4.5, TOUCH_HIT_BONUS = .26
 const SPREAD_ANGLES = [-.22, .22]
 export const SHOT_LIMIT = (1+SPREAD_ANGLES.length)*Math.ceil(SHOT_RANGE/SHOT_SPEED/MIN_SHOT_INTERVAL)
 const reinforcementDelay = (wave: number) => Math.max(2.35,4.05-(wave-1)*.22)
@@ -137,7 +137,8 @@ export class Survival {
   restore(save: WaveCheckpoint) {
     for (const key of progressKeys) this[key]=save.progress[key]
     this.cleared=save.wave-1
-    this.owned=[...save.owned]; this.worn=[...save.worn]; this.ownedPets=[...save.ownedPets]; this.pet=save.pet
+    const lastWornBySlot = new Map(save.worn.map(id => [accessories[id].slot,id]))
+    this.owned=[...save.owned]; this.worn=[...lastWornBySlot.values()]; this.ownedPets=[...save.ownedPets]; this.pet=save.pet
     if (this.pet) { this.petTrail=new PetTrail(); this.petTrail.place(this.player) }
     const shop=save.shop
     if (shop) {
