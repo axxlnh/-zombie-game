@@ -6,7 +6,7 @@ import { accessories, MUZZLE, type Accessory } from './wardrobe'
 import { progressKeys, type WaveCheckpoint } from './checkpoint'
 export type { Point } from './arena'
 export type EnemyType = 'walker' | 'runner' | 'tank' | 'boss'
-export type Phase = 'idle' | 'playing' | 'looting' | 'paused' | 'cleared' | 'upgrade' | 'shop' | 'ended'
+export type Phase = 'idle' | 'playing' | 'looting' | 'paused' | 'upgrade' | 'shop' | 'ended'
 export type Enemy = Point & { id: number; type: EnemyType; hp: number; max: number; speed: number; angle: number; flash: number; strike: number; stride: number; pace: number; via: Point | null }
 export type Shot = Point & { dx: number; dz: number; left: number; power: number; pierce: number; hit: number[]; touch: boolean }
 export type Spark = Point & { life: number; boss: boolean }
@@ -23,7 +23,6 @@ export const BLAST_RADIUS = 3.5
 export const ZOMBIE_HIT_TIME = .18
 export const FIRST_WAVE_ENEMIES = 6
 const LOOT_TIME = 3, LOOT_RADIUS = 2.65, PICKUP_RADIUS = .58, LOOT_SPEED = 11
-export const AUTO_UPGRADE_WAVE = 5
 const GRENADE_LIMIT = 8
 const ACTIVE_ENEMY_LIMIT = 46
 const SHOT_RANGE = 27, SHOT_SPEED = 29, MIN_SHOT_INTERVAL = .075
@@ -161,8 +160,7 @@ export class Survival {
     return this.phase!=='ended' && charm && charm.revealDelay!==null ? charm.point : null
   }
 
-  openUpgrades() {
-    if (this.phase !== 'cleared') return
+  private openUpgrades() {
     const pool = upgrades.map(({ id }) => id)
     this.choices = Array.from({ length: 3 }, () => pool.splice(Math.floor(Math.random() * pool.length), 1)[0])
     this.phase = 'upgrade'
@@ -343,8 +341,7 @@ export class Survival {
       this.lootLeft -= dt
       if (this.lootLeft <= 0) {
         this.coinDrops = []; this.gifts = []; this.hiddenCharm = null; this.crowLure = null
-        this.phase = 'cleared'
-        if (this.wave === AUTO_UPGRADE_WAVE) this.openUpgrades()
+        this.openUpgrades()
       }
       return
     }
@@ -416,7 +413,7 @@ export class Survival {
     if (this.hp <= 0) { this.phase = 'ended'; this.cue('end') }
     else if (!this.enemies.length && !this.queue.length && !this.toss && (!this.blast || this.blast.left < .11)) {
       this.cleared = this.wave
-      this.shots = []; this.lootLeft = this.wave === AUTO_UPGRADE_WAVE ? 5 : LOOT_TIME
+      this.shots = []; this.lootLeft = LOOT_TIME
       this.phase = 'looting'; this.cue('wave')
     }
   }

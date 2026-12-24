@@ -461,7 +461,6 @@ export function createField(host: HTMLElement, report: (stats: Stats) => void, d
       resetInput(); aim = null; sync(true)
     },
     pause,
-    openUpgrades: () => { game.openUpgrades(); resetInput(); sync(true) },
     select: (id: UpgradeId) => { game.select(id); saveShop(); resetInput(); sync(true) },
     buy: (item: Purchase) => { game.buy(item); saveShop(); sync(true) },
     accessory: (id: Accessory) => { game.toggleAccessory(id); saveShop(); player.setLook(look,game.worn); draw(performance.now()/1000,0); sync(true) },
