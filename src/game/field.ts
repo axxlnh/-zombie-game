@@ -3,11 +3,12 @@ import { makeAvatar } from './avatar'
 import { makePetModel } from './pet-model'
 import type { Pet } from './pets'
 import type { WaveCheckpoint } from './checkpoint'
-import { BLAST_RADIUS, BLAST_TIME, COIN_LIMIT, GIFT_LIMIT, ROLL_TIME, SHOT_LIMIT, TOSS_TIME, ZOMBIE_HIT_TIME, Survival, type Cue, type EnemyType, type Point, type Purchase, type Stats, type UpgradeId } from './simulation'
+import { BLAST_RADIUS, BLAST_TIME, COIN_LIMIT, GIFT_LIMIT, ROLL_TIME, SHOT_LIMIT, TOSS_TIME, ZOMBIE_HIT_TIME, Survival, type Cue, type Enemy, type EnemyType, type Point, type Purchase, type Stats, type UpgradeId } from './simulation'
 import { defaultLook, MUZZLE, type Accessory, type Look } from './wardrobe'
 import { block, cube, dress, flat, haloTexture, roundedCube, softBlock, surface } from './world'
 
 type Actors = ReturnType<typeof makeActors>
+const enemyScale: Record<EnemyType, number> = { walker: 1.12, runner: 1.01, tank: 1.36, boss: 1.94 }
 
 function rewardTexture(reward: Survival['giftReward']) {
   const canvas=document.createElement('canvas'); canvas.width=canvas.height=64
@@ -45,7 +46,7 @@ function makeActors(scene: T.Scene, halo: T.Texture) {
   const ringGeometry = new T.RingGeometry(.68,.72,36)
   const unit = (type: EnemyType) => {
     const actor = new T.Group(), body = new T.Group()
-    const scale = type === 'boss' ? 1.94 : type === 'tank' ? 1.36 : type === 'runner' ? 1.01 : 1.12
+    const scale = enemyScale[type]
     const cloth = fabrics[type], skin = faces[type]
     actor.add(body); body.scale.setScalar(scale)
     flat(actor,shadow,0,0,2.8*scale,2*scale,.052)
@@ -262,6 +263,12 @@ export function createField(host: HTMLElement, report: (stats: Stats) => void, d
   player.setLook(look)
   const camera = new T.OrthographicCamera(-20,20,12,-12,.2,140)
   const offset = new T.Vector3(3.4,30,31), center = new T.Vector3(), desired = new T.Vector3()
+  const projectedEnemy = new T.Vector3()
+  const isVisibleForAssist = (enemy: Enemy) => {
+    // Test the center of the zombie's body against the last drawn camera.
+    const {x,y,z} = projectedEnemy.set(enemy.x,.82*enemyScale[enemy.type],enemy.z).project(camera)
+    return Math.abs(x) <= 1 && Math.abs(y) <= 1 && Math.abs(z) <= 1
+  }
   const ray = new T.Raycaster(), ndc = new T.Vector2(), point = new T.Vector3(), plane = new T.Plane(new T.Vector3(0,1,0),-MUZZLE.height)
   const keys = new Set<string>()
   let compact = false, aim: { x: number; y: number } | null = null, shooting = false, fireTap = false, touchFire = false, touchTap = false, rollTap = false, throwTap = false, touchThrow = false, joystick: Point = { x: 0,z: 0 }
@@ -398,7 +405,7 @@ export function createField(host: HTMLElement, report: (stats: Stats) => void, d
     if (game.canMove && dt > 0) {
       const steps = Math.ceil(dt/.033)
       const target = game.phase === 'playing' && pointerPoint() ? { x: point.x,z: point.z } : null
-      const input = { move,aim:target,fire:shooting || fireTap || touchFire || touchTap,forward:touchFire || touchTap,auto:touchThrow,roll:rollTap,throw:throwTap }
+      const input = { move,aim:target,fire:shooting || fireTap || touchFire || touchTap,forward:touchFire || touchTap,auto:touchThrow,roll:rollTap,throw:throwTap,isVisibleForAssist }
       for (let i=0;i<steps;i++) {
         game.tick(dt/steps,input)
         input.fire=shooting || touchFire; input.forward=touchFire; input.auto=false; input.roll=false; input.throw=false

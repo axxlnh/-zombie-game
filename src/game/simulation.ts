@@ -26,7 +26,7 @@ const LOOT_TIME = 5, LOOT_RADIUS = 2.65, PICKUP_RADIUS = .58, LOOT_SPEED = 11
 const GRENADE_LIMIT = 8
 const ACTIVE_ENEMY_LIMIT = 46
 const SHOT_RANGE = 27, SHOT_SPEED = 29, MIN_SHOT_INTERVAL = .075
-const TOUCH_AIM_RANGE = 17, TOUCH_AIM_CONE = 53.35*Math.PI/180, TOUCH_NEAR_RANGE = 4.5, TOUCH_HIT_BONUS = .26
+const TOUCH_AIM_RANGE = 17, TOUCH_AIM_CONE = 52.283*Math.PI/180, TOUCH_NEAR_RANGE = 4.5, TOUCH_HIT_BONUS = .26
 const SPREAD_ANGLES = [-.22, .22]
 export const SHOT_LIMIT = (1+SPREAD_ANGLES.length)*Math.ceil(SHOT_RANGE/SHOT_SPEED/MIN_SHOT_INTERVAL)
 const reinforcementDelay = (wave: number) => Math.max(2.35,4.05-(wave-1)*.22)
@@ -44,7 +44,7 @@ export const upgrades: { id: UpgradeId; name: string; detail: string; value: str
 
 export type Purchase = UpgradeId | 'grenades'
 export type Stats = { phase: Phase; wave: number; hp: number; maxHp: number; kills: number; remaining: number; elapsed: number; boss: number | null; choices: UpgradeId[]; cleared: number; heal: number; coinGain: number; coins: number; earned: number; score: number; grenades: number; roll: number; lootSeconds: number; canThrow: boolean; canResupply: boolean; purchase: UpgradeId | null; resupplied: boolean; owned: Accessory[]; worn: Accessory[]; pet: Pet | null; ownedPets: Pet[]; petGuard: boolean; crowReady: boolean; petNotice: PetNotice | null }
-export type Input = { move: Point; aim: Point | null; fire: boolean; auto: boolean; forward?: boolean; roll?: boolean; throw?: boolean }
+export type Input = { move: Point; aim: Point | null; fire: boolean; auto: boolean; forward?: boolean; roll?: boolean; throw?: boolean; isVisibleForAssist?: (enemy: Enemy) => boolean }
 export type Cue = 'shot' | 'contact' | 'hit' | 'wave' | 'end' | 'heal' | 'coin' | 'blast' | 'roll' | 'guard' | 'charm' | 'lure'
 
 export const sizeOf = (type: EnemyType) => type === 'boss' ? 1.02 : type === 'tank' ? .69 : type === 'runner' ? .42 : .52
@@ -375,7 +375,7 @@ export class Survival {
       p.angle = Math.atan2(x,z) - Math.asin(Math.min(.85,MUZZLE.side/Math.hypot(x,z)))
     }
     else if (moveLength > .1) p.angle = Math.atan2(input.move.x, input.move.z)
-    if (input.forward && input.fire && !rolling) p.angle = this.touchShotAngle(p.angle)
+    if (input.forward && input.fire && !rolling) p.angle = this.touchShotAngle(p.angle,input.isVisibleForAssist)
     if ((aim || input.forward) && input.fire && !rolling && this.cooldown <= 0) this.shoot(input.forward === true)
     if (input.throw && this.grenades && !this.toss) this.throwAt(tossAim)
 
@@ -529,7 +529,7 @@ export class Survival {
     this.sparks.push({ x: enemy.x,z: enemy.z,life: enemy.hp <= 0 ? .31 : .15,boss: enemy.type === 'boss' })
   }
 
-  private touchShotAngle(facing: number) {
+  private touchShotAngle(facing: number, isVisible?: Input['isVisibleForAssist']) {
     const p = this.player, dx = Math.sin(facing), dz = Math.cos(facing)
     let angle = facing, best = Infinity
     for (const enemy of this.enemies) {
@@ -540,7 +540,7 @@ export class Survival {
       const ahead=error<=TOUCH_AIM_CONE
       if (!ahead && distance>TOUCH_NEAR_RANGE) continue
       const score=ahead ? error/TOUCH_AIM_CONE*.35+distance/TOUCH_AIM_RANGE : 2+distance/TOUCH_NEAR_RANGE
-      if (score>=best || !clearPath(p,enemy,.04)) continue
+      if (score>=best || (isVisible && !isVisible(enemy)) || !clearPath(p,enemy,.04)) continue
       const next=Math.atan2(x,z)-Math.asin(Math.min(.85,MUZZLE.side/distance))
       const nx=Math.sin(next), nz=Math.cos(next)
       const muzzle={x:p.x+nx*MUZZLE.forward+nz*MUZZLE.side,z:p.z+nz*MUZZLE.forward-nx*MUZZLE.side}
