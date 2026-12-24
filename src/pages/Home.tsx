@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState, type PointerEvent, type ReactNode, type RefObject } from 'react'
 import { Bomb, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleDot, Coins, Crosshair, Crown, Footprints, Gamepad2, GitFork, Glasses, Heart, House, Lock, Mouse, Pause, Play, Ribbon, RotateCcw, Shield, Skull, Smartphone, Sparkles, Star, Timer, Trophy, VenetianMask, Volume2, VolumeX, Zap } from 'lucide-react'
 import type { Field } from '../game/field'
-import { SUPPLY_PRICE, UPGRADE_PRICE, upgrades, type Purchase, type Stats, type UpgradeId } from '../game/simulation'
+import { FIRST_WAVE_ENEMIES, SUPPLY_PRICE, UPGRADE_PRICE, upgrades, type Purchase, type Stats, type UpgradeId } from '../game/simulation'
 import { clock } from '../game/result'
 import { ArenaRank, RankedRunResult } from './ArenaRank'
 import { PersonalBest, ResultBest } from './PersonalBest'
@@ -13,7 +13,7 @@ import { accessories, accessoryIds, defaultLook, type Accessory, type Look } fro
 import { pets, type Pet } from '../game/pets'
 import { PetIcon, PetRack } from './PetRack'
 
-const initial: Stats = { phase: 'idle', wave: 1, hp: 100, maxHp: 100, kills: 0, remaining: 7, elapsed: 0, boss: null, choices: [], cleared: 0, heal: 0, coins: 0, earned: 0, coinGain: 0, score: 0, grenades: 2, roll: 0, lootSeconds: 0, canThrow: true, canResupply: true, purchase: null, resupplied: false, owned: [], worn: [], pet: null, ownedPets: [], petGuard: false, crowReady: false, petNotice: null }
+const initial: Stats = { phase: 'idle', wave: 1, hp: 100, maxHp: 100, kills: 0, remaining: FIRST_WAVE_ENEMIES, elapsed: 0, boss: null, choices: [], cleared: 0, heal: 0, coins: 0, earned: 0, coinGain: 0, score: 0, grenades: 2, roll: 0, lootSeconds: 0, canThrow: true, canResupply: true, purchase: null, resupplied: false, owned: [], worn: [], pet: null, ownedPets: [], petGuard: false, crowReady: false, petNotice: null }
 const upgradeIcons = { power: Crosshair, tempo: Zap, boots: Footprints, armor: Shield, spread: GitFork, pierce: CircleDot }
 const accessoryIcons = { ribbon: Ribbon, glasses: Glasses, necklace: Star, cap: null, mask: VenetianMask, clip: Sparkles, crown: Crown }
 
