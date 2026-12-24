@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="680" viewBox="0 0 640 680" fill="none">
+  <defs>
+    <linearGradient id="night" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#140b30"/><stop offset=".65" stop-color="#2a1b5b"/><stop offset="1" stop-color="#4f2376"/></linearGradient>
+    <radialGradient id="lamp"><stop stop-color="#f8b466" stop-opacity=".72"/><stop offset="1" stop-color="#ee8a6d" stop-opacity="0"/></radialGradient>
+    <radialGradient id="halo"><stop stop-color="#a879ff" stop-opacity=".55"/><stop offset="1" stop-color="#9e6aff" stop-opacity="0"/></radialGradient>
+    <pattern id="stars" width="132" height="117" patternUnits="userSpaceOnUse"><path d="M5 11h1m11 87h1m12-40h1m46 21h2m12-50h1m26 51h1m-7 29h1M56 6h1" stroke="#e7ceff" opacity=".64"/></pattern>
+  </defs>
+  <path fill="url(#night)" d="M0 0h640v680H0z"/><path fill="url(#stars)" d="M0 0h640v430H0z"/>
+  <circle cx="477" cy="155" r="153" fill="url(#halo)"/><circle cx="477" cy="155" r="59" fill="#d8b8ff" stroke="#f2d7ff" stroke-width="2"/>
+  <path d="M446 145a12 12 0 1 0 24 0 12 12 0 1 0-24 0zm28 21a9 9 0 1 0 18 0 9 9 0 1 0-18 0zm17-36a8 8 0 1 0 16 0 8 8 0 1 0-16 0zm-37 48a7 7 0 1 0 14 0 7 7 0 1 0-14 0z" fill="#a173d6" opacity=".68"/>
+  <path d="M345 217c48-22 156-29 245-49-24 41-173 74-245 49zM346 182c53-25 161-25 226-28-53 28-161 43-226 28zM0 280c60-22 138-47 235-51-39 28-160 53-235 51z" fill="#7c50ba" opacity=".35"/>
+  <path d="M0 475v-92h43v-37h60v-70h80v88h47v-32h52v43h62v-41h60v-57h97v29h61v-57h78v226z" fill="#251b4c"/>
+  <path d="M0 518v-93h78v-57h63v99h57v-38h56v-39h52v64h88v-43h73v-48h73v68h45v-46h55v133z" fill="#171332"/>
+  <path d="M120 310h9v12h-9zm24 0h9v12h-9zm0 21h9v12h-9zm75 112h9v12h-9zm58-17h9v12h-9zm159-112h9v12h-9zm-161 63h9v12h-9zm237 13h9v12h-9zm77-99h9v12h-9zm23 0h9v12h-9z" fill="#e5a35d" opacity=".87"/>
+  <ellipse cx="172" cy="486" rx="156" ry="167" fill="url(#lamp)"/>
+  <path d="M0 506h640v174H0z" fill="#21163b"/>
+  <path d="M0 519h640M0 543h640M0 572h640M0 610h640M0 658h640M295 506 4 680m303-174L155 680m163-174-21 174m32-174 85 174m-74-174 205 174m-194-174 289 143" stroke="#8662c1" stroke-opacity=".42" stroke-width="2"/>
+  <path d="M132 525V410h62" stroke="#130d25" stroke-width="9"/><path d="M176 415h22" stroke="#ffd184" stroke-width="6"/>
+  <ellipse cx="170" cy="533" rx="137" ry="69" fill="url(#lamp)" opacity=".5"/>
+</svg>
