@@ -31,6 +31,7 @@ function Crest() {
 
 function Joystick({ field }: { field: RefObject<Field | null> }) {
   const puck = useRef<HTMLSpanElement>(null)
+  const ring = useRef<HTMLDivElement>(null)
   const active = useRef<number | null>(null)
   const origin = useRef({ x: 0,y: 0 })
   const update = (event: PointerEvent<HTMLDivElement>) => {
@@ -44,32 +45,46 @@ function Joystick({ field }: { field: RefObject<Field | null> }) {
     if (event.pointerId !== active.current) return
     active.current = null; field.current?.stick(0,0)
     if (puck.current) puck.current.style.transform = ''
+    if (ring.current) ring.current.hidden = true
   }
-  return <div className="joystick" role="img" aria-label="이동 조이스틱" onPointerDown={event => {
-    if (active.current !== null) return
+  return <div className="joystick-area" aria-hidden="true" onPointerDown={event => {
+    if (event.pointerType!=='touch' || active.current !== null) return
     const rect = event.currentTarget.getBoundingClientRect()
-    origin.current = { x: rect.left+rect.width/2,y: rect.top+rect.height/2 }
+    origin.current = { x: event.clientX,y: event.clientY }
+    if (ring.current) {
+      ring.current.style.left = `${event.clientX-rect.left}px`
+      ring.current.style.top = `${event.clientY-rect.top}px`
+      ring.current.hidden = false
+    }
     active.current = event.pointerId; event.currentTarget.setPointerCapture(event.pointerId); update(event)
   }} onPointerMove={update} onPointerUp={finish} onPointerCancel={finish} onLostPointerCapture={finish}>
-    <ChevronUp className="joy-up" size={12} aria-hidden="true"/><ChevronDown className="joy-down" size={12} aria-hidden="true"/>
-    <ChevronLeft className="joy-left" size={12} aria-hidden="true"/><ChevronRight className="joy-right" size={12} aria-hidden="true"/>
-    <span className="joy-puck" ref={puck}><CircleDot size={19} aria-hidden="true"/></span>
+    <div className="joystick" ref={ring} hidden aria-hidden="true">
+      <ChevronUp className="joy-up" size={12}/><ChevronDown className="joy-down" size={12}/>
+      <ChevronLeft className="joy-left" size={12}/><ChevronRight className="joy-right" size={12}/>
+      <span className="joy-puck" ref={puck}><CircleDot size={19}/></span>
+    </div>
   </div>
 }
 
 function TouchActions({ field, stats }: { field: RefObject<Field | null>; stats: Stats }) {
-  const pointer = useRef<number | null>(null)
+  const pointer = useRef<{ id: number; x: number; y: number; swiped: boolean } | null>(null)
   const release = (event: PointerEvent<HTMLButtonElement>) => {
-    if (pointer.current !== event.pointerId) return
+    if (pointer.current?.id !== event.pointerId) return
     pointer.current=null; field.current?.fire(false)
   }
   return <div className="touch-actions" aria-label="터치 전투 조작">
-    <button type="button" className="touch-action" aria-label="수류탄 던지기" disabled={!stats.canThrow} onPointerDown={event => { if (event.button===0) field.current?.toss() }} onClick={event => { if (event.detail===0) field.current?.toss() }}><Bomb size={20} aria-hidden="true"/><span>수류탄 {stats.grenades}</span></button>
-    <button type="button" className="touch-action touch-fire" aria-label="발사" onPointerDown={event => {
+    <button type="button" className="touch-action touch-roll" aria-label="구르기" disabled={stats.roll>0} onPointerDown={event => { if (event.button===0) field.current?.roll() }} onClick={event => { if (event.detail===0) field.current?.roll() }}><RotateCcw size={20} aria-hidden="true"/><span>{stats.roll>0 ? `${stats.roll}초` : '구르기'}</span></button>
+    <button type="button" className="touch-action touch-grenade" aria-label="수류탄 던지기" disabled={!stats.canThrow} onPointerDown={event => { if (event.button===0) field.current?.toss() }} onClick={event => { if (event.detail===0) field.current?.toss() }}><Bomb size={20} aria-hidden="true"/><span>수류탄 {stats.grenades}</span></button>
+    <button type="button" className="touch-action touch-fire" aria-label="발사" aria-describedby="swipe-grenade-hint" onPointerDown={event => {
       if (event.button!==0 || pointer.current!==null) return
-      pointer.current=event.pointerId; event.currentTarget.setPointerCapture(event.pointerId); field.current?.fire(true)
-    }} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release} onClick={event => { if (event.detail===0) field.current?.fire(true,false) }}><Crosshair size={26} aria-hidden="true"/><span>발사</span></button>
-    <button type="button" className="touch-action" aria-label="구르기" disabled={stats.roll>0} onPointerDown={event => { if (event.button===0) field.current?.roll() }} onClick={event => { if (event.detail===0) field.current?.roll() }}><RotateCcw size={20} aria-hidden="true"/><span>{stats.roll>0 ? `${stats.roll}초` : '구르기'}</span></button>
+      pointer.current={ id:event.pointerId, x:event.clientX, y:event.clientY, swiped:false }; event.currentTarget.setPointerCapture(event.pointerId); field.current?.fire(true)
+    }} onPointerMove={event=>{
+      const gesture = pointer.current
+      if (gesture?.id!==event.pointerId || gesture.swiped || event.pointerType==='mouse' || !stats.canThrow) return
+      const up=gesture.y-event.clientY
+      if (up<28 || up<Math.abs(event.clientX-gesture.x)) return
+      gesture.swiped=true; field.current?.fire(false); field.current?.toss()
+    }} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release} onClick={event => { if (event.detail===0) field.current?.fire(true,false) }}><Crosshair size={29} aria-hidden="true"/><span>발사</span><small id="swipe-grenade-hint">↑ 수류탄</small></button>
   </div>
 }
 
@@ -237,7 +252,7 @@ export default function Home() {
   const openRecords = () => setRanking(true)
 
   return <main ref={stage} className={`stage stage-${phase}`} aria-label="좀비 아케이드" tabIndex={-1}>
-    <div className="viewport" ref={viewport}/><div className="vignette" aria-hidden="true"/><div className="damage-tint" ref={damageTint} aria-hidden="true"/>
+    <div className="viewport" ref={viewport}>{(phase === 'playing' || phase === 'looting') && <Joystick field={field}/>}</div><div className="vignette" aria-hidden="true"/><div className="damage-tint" ref={damageTint} aria-hidden="true"/>
     {phase === 'idle' ? <div className="title-screen">
       <button type="button" className="sound-button" onClick={toggleAudio} aria-label="게임 소리" aria-pressed={audio} disabled={status !== 'ready'} title={audio ? '소리 끄기' : '소리 켜기'}>{audio ? <Volume2 size={20} aria-hidden="true"/> : <VolumeX size={20} aria-hidden="true"/>}</button>
       <div className="title-content">
@@ -268,7 +283,6 @@ export default function Home() {
         <div className="hud-right"><div className="hud-pill" aria-label={`처치 수 ${stats.kills}`}><Skull size={16} aria-hidden="true"/><strong data-testid="kills">{stats.kills}</strong></div><div className="hud-pill hud-coin" aria-label={`코인 ${stats.coins}개`}><Coins size={16} aria-hidden="true"/><strong data-testid="coins">{stats.coins}</strong></div><div className="hud-pill hud-time" aria-label={`생존 시간 ${clock(stats.elapsed)}`}><Timer size={16} aria-hidden="true"/><strong>{clock(stats.elapsed)}</strong></div><button type="button" className="hud-pause" onClick={resume} disabled={phase === 'cleared'} aria-label="일시 정지"><Pause size={18} aria-hidden="true"/></button></div>
       </div>
       {stats.boss !== null && <div className="boss-hud"><span><Skull size={15} aria-hidden="true"/> 보스 좀비</span><div role="progressbar" aria-label="보스 체력" aria-valuenow={Math.ceil(stats.boss*100)}><i style={{ width: `${stats.boss*100}%` }}/></div></div>}
-      {(phase === 'playing' || phase === 'looting') && <Joystick field={field}/>}
       {phase === 'playing' && <><TouchActions field={field} stats={stats}/><div className="field-controls"><span>WASD 이동</span><span>클릭 사격</span><span>Space 구르기 · {stats.roll>0 ? `${stats.roll}초` : '준비'}</span><span>G 수류탄 {stats.grenades}</span></div></>}
       {phase === 'looting' && <div className="loot-banner">
         <div role="status"><h2>웨이브 {stats.wave} 클리어!</h2><p>시간이 끝나면 남은 코인과 상자는 사라져요.</p></div>

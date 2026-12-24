@@ -291,7 +291,7 @@ export function createField(host: HTMLElement, report: (stats: Stats) => void, d
     player.body.position.y = game.phase==='ended' ? .36 : reduced.matches ? 0 : Math.sin(roll*Math.PI)*1.5
     const wobble = game.phase === 'idle' ? Math.sin(clock*2)*.026 : game.phase==='ended' ? 0 : Math.sin(p.step)*.48
     player.left.rotation.x = wobble; player.right.rotation.x = -wobble
-    player.torso.material = game.hurt > 0 && !reduced.matches ? player.lit : player.cloth
+    player.setHit(game.hurt > 0)
     const pet=game.phase==='ended' ? null : game.pet
     if (shownPet!==pet) {
       const last=shownPet && petModels.get(shownPet)

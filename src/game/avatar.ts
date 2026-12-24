@@ -5,9 +5,9 @@ import { block, softBlock, surface } from './world'
 export function makeAvatar() {
   const actor = new T.Group(), body = new T.Group(), head = new T.Group()
   actor.add(body); body.scale.setScalar(HERO_SCALE)
-  const jacket = surface('#e2a54f'), lower = surface('#53688d'), trim = surface('#cfebec'), lit = surface('#fff0e7','#bf8b99')
+  const jacket = surface('#e2a54f'), lower = surface('#53688d'), trim = surface('#cfebec')
   const skin = surface('#e7ad82'), dark = surface('#25213b'), hair = surface('#503041'), hairLight = surface('#81505d')
-  const torso = softBlock(body,jacket,0,.98,0,.62,.53,.43)
+  softBlock(body,jacket,0,.98,0,.62,.53,.43)
   block(body,trim,0,1.168,.222,.22,.105,.022)
   block(body,lower,0,1.008,-.255,.40,.37,.16)
   block(body,trim,0,1.065,-.342,.16,.045,.016)
@@ -119,7 +119,29 @@ export function makeAvatar() {
   arm(-.33,1.13,.024,.197,.986,.7)
   block(body,skin,.219,.987,.707,.139,.134,.16)
 
+  const colors = new Map<T.MeshStandardMaterial,{ color: T.Color; emissive: T.Color }>()
+  body.traverse(item => {
+    if (item instanceof T.Mesh && item.material instanceof T.MeshStandardMaterial && !colors.has(item.material)) {
+      colors.set(item.material,{ color: item.material.color.clone(), emissive: item.material.emissive.clone() })
+    }
+  })
+  const red = new T.Color('#ef203b'), glow = new T.Color('#48060f')
+  let hurt = false
+  function setHit(on: boolean) {
+    if (hurt===on) return
+    hurt=on
+    for (const [material,original] of colors) {
+      if (on) {
+        original.color.copy(material.color); material.color.lerp(red,.94)
+        original.emissive.copy(material.emissive); material.emissive.copy(glow)
+      } else {
+        material.color.copy(original.color); material.emissive.copy(original.emissive)
+      }
+    }
+  }
+
   function setLook(look: Look,worn: readonly Accessory[] = []) {
+    setHit(false)
     const palette = outfitFor(look), female = look.character==='female'
     jacket.color.set(palette.color); lower.color.set(palette.lower); trim.color.set(palette.trim)
     skin.color.set(female ? '#f9d7bf' : '#e7ad82')
@@ -133,7 +155,7 @@ export function makeAvatar() {
     hat.visible=neon || (!female && !ribbon.visible && !crown.visible)
     capMat.color.set(neon ? '#64ddbd' : '#df5655'); capBrim.color.set(neon ? '#2e8b83' : '#b33848')
   }
-  return { actor,body,left,right,torso,cloth:jacket,lit,barrel,setLook }
+  return { actor,body,left,right,barrel,setLook,setHit }
 }
 
 export function createPortrait(canvas: HTMLCanvasElement) {
