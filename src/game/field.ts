@@ -197,7 +197,7 @@ class Sound {
   dispose() { if (this.context) void this.context.close().catch(() => {}) }
 }
 
-export function createField(host: HTMLElement, report: (stats: Stats) => void, damageTint: HTMLElement) {
+export function createField(host: HTMLElement, report: (stats: Stats) => void, damageTint: HTMLElement, save: (checkpoint: WaveCheckpoint) => void) {
   const scene = new T.Scene(); scene.background = new T.Color('#15152d'); scene.fog = new T.Fog('#161630',44,112)
   const renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
   renderer.setClearColor('#15152d'); renderer.outputColorSpace = T.SRGBColorSpace
@@ -255,6 +255,10 @@ export function createField(host: HTMLElement, report: (stats: Stats) => void, d
     ],{duration:240,easing:'ease-out'})
   }
   let game = new Survival(cue), look = defaultLook
+  let checkpoint: WaveCheckpoint | null = null
+  const persist = (value: WaveCheckpoint) => { checkpoint=value; save(value) }
+  const saveCurrent = () => persist(game.checkpoint(look))
+  const saveShop = () => { if (game.phase==='shop') saveCurrent() }
   player.setLook(look)
   const camera = new T.OrthographicCamera(-20,20,12,-12,.2,140)
   const offset = new T.Vector3(3.4,30,31), center = new T.Vector3(), desired = new T.Vector3()
@@ -399,6 +403,9 @@ export function createField(host: HTMLElement, report: (stats: Stats) => void, d
         game.tick(dt/steps,input)
         input.fire=shooting || touchFire; input.forward=touchFire; input.auto=false; input.roll=false; input.throw=false
       }
+      if (checkpoint && game.coins!==checkpoint.progress.coins) {
+        persist({ ...checkpoint, progress:{ ...checkpoint.progress, coins:game.coins, earned:game.earned } })
+      }
       fireTap = false; touchTap=false; rollTap=false; throwTap=false; touchThrow=false
       if (!game.canMove) resetInput()
     }
@@ -446,28 +453,26 @@ export function createField(host: HTMLElement, report: (stats: Stats) => void, d
       game = new Survival(cue); look=chosen; resetHit()
       game.serial = Math.max(0,...enemies.keys()); resetInput(); aim = null
       if (saved) game.restore(saved); else game.start()
-      player.setLook(look,game.worn); sync(true)
-      return game.checkpoint(look)
+      player.setLook(look,game.worn); saveCurrent(); sync(true)
     },
     home: () => {
       const serial = game.serial
-      game = new Survival(cue); player.setLook(look); resetHit(); game.enemies.forEach(enemy => { enemy.id += serial }); game.serial += serial
+      game = new Survival(cue); checkpoint=null; player.setLook(look); resetHit(); game.enemies.forEach(enemy => { enemy.id += serial }); game.serial += serial
       resetInput(); aim = null; sync(true)
     },
     pause,
     openUpgrades: () => { game.openUpgrades(); resetInput(); sync(true) },
-    select: (id: UpgradeId) => { game.select(id); resetInput(); sync(true) },
-    buy: (item: Purchase) => { game.buy(item); sync(true) },
-    accessory: (id: Accessory) => { game.toggleAccessory(id); player.setLook(look,game.worn); draw(performance.now()/1000,0); sync(true) },
+    select: (id: UpgradeId) => { game.select(id); saveShop(); resetInput(); sync(true) },
+    buy: (item: Purchase) => { game.buy(item); saveShop(); sync(true) },
+    accessory: (id: Accessory) => { game.toggleAccessory(id); saveShop(); player.setLook(look,game.worn); draw(performance.now()/1000,0); sync(true) },
     pet: (id: Pet) => {
       if (!game.togglePet(id)) return false
-      draw(performance.now()/1000,0); sync(true)
+      saveShop(); draw(performance.now()/1000,0); sync(true)
       return true
     },
     next: () => {
       if (game.phase!=='shop') return
-      game.next(); resetInput(); sync(true)
-      return game.checkpoint(look)
+      game.next(); saveCurrent(); resetInput(); sync(true)
     },
     stick: (x: number,z: number) => { joystick = { x,z }; aim = null },
     fire: (down: boolean,hold = true) => { touchFire=down && hold; if (down) { touchTap=true; aim=null } },
