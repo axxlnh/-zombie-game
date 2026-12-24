@@ -13,7 +13,7 @@ import { accessories, accessoryIds, defaultLook, type Accessory, type Look } fro
 import { pets, type Pet } from '../game/pets'
 import { PetIcon, PetRack } from './PetRack'
 
-const initial: Stats = { phase: 'idle', wave: 1, hp: 100, maxHp: 100, kills: 0, remaining: 7, elapsed: 0, boss: null, choices: [], cleared: 0, heal: 0, coins: 0, earned: 0, coinGain: 0, score: 0, grenades: 2, roll: 0, lootSeconds: 0, canThrow: true, canResupply: true, purchase: null, owned: [], worn: [], pet: null, ownedPets: [], petGuard: false, crowReady: false, petNotice: null }
+const initial: Stats = { phase: 'idle', wave: 1, hp: 100, maxHp: 100, kills: 0, remaining: 7, elapsed: 0, boss: null, choices: [], cleared: 0, heal: 0, coins: 0, earned: 0, coinGain: 0, score: 0, grenades: 2, roll: 0, lootSeconds: 0, canThrow: true, canResupply: true, purchase: null, resupplied: false, owned: [], worn: [], pet: null, ownedPets: [], petGuard: false, crowReady: false, petNotice: null }
 const upgradeIcons = { power: Crosshair, tempo: Zap, boots: Footprints, armor: Shield, spread: GitFork, pierce: CircleDot }
 const accessoryIcons = { ribbon: Ribbon, glasses: Glasses, necklace: Star, cap: null, mask: VenetianMask, clip: Sparkles, crown: Crown }
 
@@ -111,18 +111,18 @@ function AccessoryRack({ stats, equip }: { stats: Stats; equip: (item: Accessory
 function UpgradeShop({ stats, buy, equip, togglePet, next }: { stats: Stats; buy: (item: Purchase) => void; equip: (item: Accessory) => void; togglePet: (pet: Pet) => boolean; next: () => void }) {
   const [selection,setSelection] = useState<UpgradeId>(stats.choices[0])
   const [shelf,setShelf] = useState<'wardrobe' | 'pets'>('wardrobe')
-  const item = upgrades.find(entry => entry.id === selection)
-  const bought = stats.purchase==='grenades' ? '수류탄 보급' : upgrades.find(entry => entry.id===stats.purchase)?.name
+  const item = upgrades.find(entry => entry.id === (stats.purchase ?? selection))
   return <>
     <div className="dialog-mark"><Coins size={17} aria-hidden="true"/> 보유 코인 <b>{stats.coins}</b></div>
     <h2 id="dialog-title" tabIndex={-1}>심야 보급소</h2>
-    <p>{bought ? `${bought} 완료! 다음 웨이브를 시작할 수 있어요.` : '무료 강화는 적용됐어요. 원하면 하나를 더 구입하세요.'}</p>
-    {!bought && <div className="shop-list">
-      <div className="shop-item"><label htmlFor="shop-upgrade">추가 강화</label><select id="shop-upgrade" value={selection} onChange={event=>setSelection(event.target.value as UpgradeId)}>
+    <p>무료 강화는 적용됐어요. 추가 강화와 수류탄 보급은 각각 한 번씩 살 수 있어요.</p>
+    <div className="shop-list">
+      <div className="shop-item"><label htmlFor="shop-upgrade">추가 강화</label><select id="shop-upgrade" value={stats.purchase ?? selection} disabled={!!stats.purchase} onChange={event=>setSelection(event.target.value as UpgradeId)}>
         {stats.choices.map(id=><option value={id} key={id}>{upgrades.find(entry=>entry.id===id)?.name}</option>)}
-      </select><small>{item?.value}</small><button type="button" className="neon" disabled={stats.coins<UPGRADE_PRICE} onClick={()=>buy(selection)}><Coins size={17} aria-hidden="true"/> {UPGRADE_PRICE}코인에 강화</button></div>
-      <div className="shop-item"><strong>수류탄 보급</strong><small>{stats.canResupply ? '수류탄 +2 · 최대 8개' : '수류탄이 가득 찼어요'}</small><button type="button" className="neon" disabled={stats.coins<SUPPLY_PRICE || !stats.canResupply} onClick={()=>buy('grenades')}><Bomb size={17} aria-hidden="true"/> {SUPPLY_PRICE}코인에 보급</button></div>
-    </div>}
+      </select><small>{item?.value}</small><button type="button" className="neon" disabled={!!stats.purchase || stats.coins<UPGRADE_PRICE} onClick={()=>buy(selection)}><Coins size={17} aria-hidden="true"/> {stats.purchase ? '추가 강화 완료' : `${UPGRADE_PRICE}코인에 강화`}</button></div>
+      <div className="shop-item"><strong>수류탄 보급</strong><small>{stats.resupplied ? `수류탄 ${stats.grenades}개 보유` : stats.canResupply ? '수류탄 +2 · 최대 8개' : '수류탄이 가득 찼어요'}</small><button type="button" className="neon" disabled={stats.resupplied || stats.coins<SUPPLY_PRICE || !stats.canResupply} onClick={()=>buy('grenades')}><Bomb size={17} aria-hidden="true"/> {stats.resupplied ? '수류탄 보급 완료' : `${SUPPLY_PRICE}코인에 보급`}</button></div>
+    </div>
+    <p className="sr-only" role="status">{[stats.purchase && '추가 강화 완료',stats.resupplied && '수류탄 보급 완료'].filter(Boolean).join(', ')}</p>
     <div className="shop-shelves" role="group" aria-label="보급소 진열대">
       <button type="button" aria-pressed={shelf==='wardrobe'} onClick={()=>setShelf('wardrobe')}><Ribbon size={17} aria-hidden="true"/> 꾸미기</button>
       <button type="button" aria-pressed={shelf==='pets'} onClick={()=>setShelf('pets')}><PetIcon pet="dog" size={17}/> 동료 펫</button>

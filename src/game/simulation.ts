@@ -42,7 +42,7 @@ export const upgrades: { id: UpgradeId; name: string; detail: string; value: str
 ]
 
 export type Purchase = UpgradeId | 'grenades'
-export type Stats = { phase: Phase; wave: number; hp: number; maxHp: number; kills: number; remaining: number; elapsed: number; boss: number | null; choices: UpgradeId[]; cleared: number; heal: number; coinGain: number; coins: number; earned: number; score: number; grenades: number; roll: number; lootSeconds: number; canThrow: boolean; canResupply: boolean; purchase: Purchase | null; owned: Accessory[]; worn: Accessory[]; pet: Pet | null; ownedPets: Pet[]; petGuard: boolean; crowReady: boolean; petNotice: PetNotice | null }
+export type Stats = { phase: Phase; wave: number; hp: number; maxHp: number; kills: number; remaining: number; elapsed: number; boss: number | null; choices: UpgradeId[]; cleared: number; heal: number; coinGain: number; coins: number; earned: number; score: number; grenades: number; roll: number; lootSeconds: number; canThrow: boolean; canResupply: boolean; purchase: UpgradeId | null; resupplied: boolean; owned: Accessory[]; worn: Accessory[]; pet: Pet | null; ownedPets: Pet[]; petGuard: boolean; crowReady: boolean; petNotice: PetNotice | null }
 export type Input = { move: Point; aim: Point | null; fire: boolean; auto: boolean; forward?: boolean; roll?: boolean; throw?: boolean }
 export type Cue = 'shot' | 'contact' | 'hit' | 'wave' | 'end' | 'heal' | 'coin' | 'blast' | 'roll' | 'guard' | 'charm' | 'lure'
 
@@ -90,7 +90,8 @@ export class Survival {
   gifts: Loot[] = []
   coinDrops: Coin[] = []
   choices: UpgradeId[] = []
-  purchase: Purchase | null = null
+  purchase: UpgradeId | null = null
+  resupplied = false
   owned: Accessory[] = []
   worn: Accessory[] = []
   pet: Pet | null = null
@@ -120,7 +121,7 @@ export class Survival {
     const boss = this.enemies.find(enemy => enemy.type === 'boss')
     return { phase: this.phase, wave: this.wave, cleared: this.cleared, hp: Math.ceil(this.hp), maxHp: this.maxHp, kills: this.kills, elapsed: Math.floor(this.elapsed), remaining: this.phase === 'idle' ? 7 : this.queue.length + this.enemies.length, boss: boss ? boss.hp / boss.max : null, choices: this.choices, heal: this.healLeft > 0 ? this.healed : 0,
       coins: this.coins, earned: this.earned, coinGain: this.coinLeft > 0 ? this.coinGain : 0, score: runScore(this.kills,this.cleared), grenades: this.grenades, roll: Math.max(0,Math.ceil(this.rollCooldown)), lootSeconds: Math.ceil(this.lootLeft), canThrow: this.grenades > 0 && !this.toss, canResupply: this.grenades < GRENADE_LIMIT, purchase: this.purchase, owned: this.owned, worn: this.worn,
-      pet: this.pet, ownedPets: this.ownedPets, petGuard: this.petGuard, crowReady: this.crowReady, petNotice: this.petNoticeLeft>0 ? this.petNotice : null }
+      resupplied: this.resupplied, pet: this.pet, ownedPets: this.ownedPets, petGuard: this.petGuard, crowReady: this.crowReady, petNotice: this.petNoticeLeft>0 ? this.petNotice : null }
   }
 
   start() { this.startWave(1) }
@@ -128,7 +129,7 @@ export class Survival {
   checkpoint(look: WaveCheckpoint['look']): WaveCheckpoint {
     const progress=Object.fromEntries(progressKeys.map(key=>[key,this[key]])) as WaveCheckpoint['progress']
     return { wave:this.wave, look, progress, owned:[...this.owned], worn:[...this.worn], ownedPets:[...this.ownedPets], pet:this.pet,
-      ...(this.phase==='shop' ? { shop:{ choices:[...this.choices], purchase:this.purchase } } : {}) }
+      ...(this.phase==='shop' ? { shop:{ choices:[...this.choices], purchase:this.purchase, resupplied:this.resupplied } } : {}) }
   }
 
   restore(save: WaveCheckpoint) {
@@ -141,7 +142,8 @@ export class Survival {
       const choices=upgrades.map(({id})=>id).filter(id=>shop.choices.includes(id))
       if (choices.length===5) {
         this.wave=save.wave; this.cleared=save.wave; this.phase='shop'; this.enemies=[]; this.choices=choices
-        this.purchase=shop.purchase==='grenades' ? 'grenades' : choices.find(id=>id===shop.purchase) ?? null
+        this.purchase=choices.find(id=>id===shop.purchase) ?? null
+        this.resupplied=shop.resupplied ?? (shop.purchase==='grenades')
         return
       }
     }
@@ -171,15 +173,17 @@ export class Survival {
   }
 
   buy(item: Purchase) {
-    if (this.phase !== 'shop' || this.purchase) return
+    if (this.phase !== 'shop') return
     if (item === 'grenades') {
-      if (this.coins < SUPPLY_PRICE || this.grenades >= GRENADE_LIMIT) return
+      if (this.resupplied || this.coins < SUPPLY_PRICE || this.grenades >= GRENADE_LIMIT) return
       this.coins -= SUPPLY_PRICE; this.grenades = Math.min(GRENADE_LIMIT,this.grenades+2)
+      this.resupplied = true
     } else {
-      if (this.coins < UPGRADE_PRICE || !this.choices.includes(item)) return
+      if (this.purchase || this.coins < UPGRADE_PRICE || !this.choices.includes(item)) return
       this.coins -= UPGRADE_PRICE; this.applyUpgrade(item)
+      this.purchase = item
     }
-    this.purchase = item; this.cue('coin')
+    this.cue('coin')
   }
 
   toggleAccessory(id: Accessory) {
@@ -224,7 +228,7 @@ export class Survival {
   }
 
   private startWave(wave: number) {
-    this.wave = wave; this.phase = 'playing'; this.choices = []; this.purchase = null
+    this.wave = wave; this.phase = 'playing'; this.choices = []; this.purchase = null; this.resupplied = false
     this.lootLeft = 0
     this.gifts = []; this.coinDrops = []
     this.enemies = []; this.shots = []; this.sparks = []; this.toss = null; this.blast = null; this.rollLeft = 0; this.rollCooldown = 0
