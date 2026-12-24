@@ -21,6 +21,7 @@ export const TOSS_TIME = .55
 export const BLAST_TIME = .36
 export const BLAST_RADIUS = 3.5
 export const ZOMBIE_HIT_TIME = .18
+export const FIRST_WAVE_ENEMIES = 6
 const LOOT_TIME = 3, LOOT_RADIUS = 2.65, PICKUP_RADIUS = .58, LOOT_SPEED = 11
 const GRENADE_LIMIT = 8
 const ACTIVE_ENEMY_LIMIT = 46
@@ -28,7 +29,7 @@ const SHOT_RANGE = 27, SHOT_SPEED = 29, MIN_SHOT_INTERVAL = .075
 const TOUCH_AIM_RANGE = 14, TOUCH_AIM_CONE = Math.PI / 9, TOUCH_HIT_BONUS = .14
 const SPREAD_ANGLES = [-.22, .22]
 export const SHOT_LIMIT = (1+SPREAD_ANGLES.length)*Math.ceil(SHOT_RANGE/SHOT_SPEED/MIN_SHOT_INTERVAL)
-const reinforcementDelay = (wave: number) => Math.max(1.95,3.65-(wave-1)*.22)
+const reinforcementDelay = (wave: number) => Math.max(2.35,4.05-(wave-1)*.22)
 const CROW_LURE_TIME = 2.4
 type Toss = Point & { from: Point; to: Point; left: number }
 export type UpgradeId = 'power' | 'tempo' | 'boots' | 'armor' | 'spread' | 'pierce'
@@ -48,6 +49,7 @@ export type Cue = 'shot' | 'contact' | 'hit' | 'wave' | 'end' | 'heal' | 'coin' 
 
 export const sizeOf = (type: EnemyType) => type === 'boss' ? 1.02 : type === 'tank' ? .69 : type === 'runner' ? .42 : .52
 const paceOf: Record<EnemyType,number> = { boss: 1.58, tank: 1.25, runner: 2.74, walker: 1.64 }
+const biteDamage: Record<EnemyType,number> = { boss: 24, tank: 15, runner: 8, walker: 10 }
 const PLAYER_RADIUS=.5
 
 export class Survival {
@@ -119,7 +121,7 @@ export class Survival {
 
   stats(): Stats {
     const boss = this.enemies.find(enemy => enemy.type === 'boss')
-    return { phase: this.phase, wave: this.wave, cleared: this.cleared, hp: Math.ceil(this.hp), maxHp: this.maxHp, kills: this.kills, elapsed: Math.floor(this.elapsed), remaining: this.phase === 'idle' ? 7 : this.queue.length + this.enemies.length, boss: boss ? boss.hp / boss.max : null, choices: this.choices, heal: this.healLeft > 0 ? this.healed : 0,
+    return { phase: this.phase, wave: this.wave, cleared: this.cleared, hp: Math.ceil(this.hp), maxHp: this.maxHp, kills: this.kills, elapsed: Math.floor(this.elapsed), remaining: this.phase === 'idle' ? FIRST_WAVE_ENEMIES : this.queue.length + this.enemies.length, boss: boss ? boss.hp / boss.max : null, choices: this.choices, heal: this.healLeft > 0 ? this.healed : 0,
       coins: this.coins, earned: this.earned, coinGain: this.coinLeft > 0 ? this.coinGain : 0, score: runScore(this.kills,this.cleared), grenades: this.grenades, roll: Math.max(0,Math.ceil(this.rollCooldown)), lootSeconds: Math.ceil(this.lootLeft), canThrow: this.grenades > 0 && !this.toss, canResupply: this.grenades < GRENADE_LIMIT, purchase: this.purchase, owned: this.owned, worn: this.worn,
       resupplied: this.resupplied, pet: this.pet, ownedPets: this.ownedPets, petGuard: this.petGuard, crowReady: this.crowReady, petNotice: this.petNoticeLeft>0 ? this.petNotice : null }
   }
@@ -236,7 +238,7 @@ export class Survival {
       this.player = { x: .4, z: 2.2, angle: 2.64, step: 0 }
       this.giftDrought = 0
     }
-    this.queue = Array.from({ length: 7 + (wave - 1) * 4 }, (_, i) => wave >= 4 && i % 7 === 5 ? 'tank' : wave >= 2 && i % (wave >= 4 ? 3 : 4) === 2 ? 'runner' : 'walker')
+    this.queue = Array.from({ length: FIRST_WAVE_ENEMIES + (wave - 1) * 3 }, (_, i) => wave >= 4 && i % 7 === 5 ? 'tank' : wave >= 2 && i % (wave >= 4 ? 3 : 4) === 2 ? 'runner' : 'walker')
     if (wave % 5 === 0) this.queue.unshift('boss')
     this.cooldown = 0; this.hurt = 0; this.knock = 0; this.muzzle = 0; this.spawnIn = reinforcementDelay(wave)
     this.touching = false; this.contactCooldown = 0
@@ -394,11 +396,11 @@ export class Survival {
       const dist = Math.hypot(p.x-enemy.x,p.z-enemy.z)
       if (dist<reach+(this.touching ? .09 : .025) && clearPath(enemy,p,.05)) touching=true
       if (!rolling && dist < reach + .11 && enemy.strike <= 0 && this.knock <= 0 && clearPath(enemy,p,.1)) {
-        this.knock = .36; enemy.strike = enemy.type === 'boss' ? .8 : .73
+        this.knock = .55; enemy.strike = enemy.type === 'boss' ? .8 : .73
         if (this.petGuard) {
           this.petGuard=false; this.petNotice='guard'; this.petNoticeLeft=2.6; this.cue('guard')
         } else {
-          this.hp = Math.max(0, this.hp - (enemy.type === 'boss' ? 28 : enemy.type === 'tank' ? 18 : enemy.type === 'runner' ? 9 : 12))
+          this.hp = Math.max(0, this.hp - biteDamage[enemy.type])
           this.hurt = .27; this.cue('hit')
         }
       }
