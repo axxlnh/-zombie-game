@@ -1,6 +1,6 @@
 import { clearPath, fits, LIMIT, Routes, type Point } from './arena'
 import { slidePastBodies } from './movement'
-import { fetchesCoins, PET_PRICE, petIds, PetTrail, type Pet, type PetNotice } from './pets'
+import { fetchesCoins, PET_COIN_PICKUP_RADIUS, PET_PRICE, petIds, PetTrail, type Pet, type PetNotice } from './pets'
 import { runScore } from './scoring'
 import { accessories, MUZZLE, type Accessory } from './wardrobe'
 import { progressKeys, type WaveCheckpoint } from './checkpoint'
@@ -26,10 +26,10 @@ const LOOT_TIME = 5, LOOT_RADIUS = 2.65, PICKUP_RADIUS = .58, LOOT_SPEED = 11
 const GRENADE_LIMIT = 8
 const ACTIVE_ENEMY_LIMIT = 46
 const SHOT_RANGE = 27, SHOT_SPEED = 29, MIN_SHOT_INTERVAL = .075
-const TOUCH_AIM_RANGE = 17, TOUCH_AIM_CONE = 49.66885*Math.PI/180, TOUCH_NEAR_RANGE = 4.5, TOUCH_HIT_BONUS = .26
+const TOUCH_AIM_RANGE = 15, TOUCH_AIM_CONE = 44*Math.PI/180, TOUCH_NEAR_RANGE = 3.8, TOUCH_HIT_BONUS = .26
 const SPREAD_ANGLES = [-.22, .22]
 export const SHOT_LIMIT = (1+SPREAD_ANGLES.length)*Math.ceil(SHOT_RANGE/SHOT_SPEED/MIN_SHOT_INTERVAL)
-const reinforcementDelay = (wave: number) => Math.max(2.35,4.05-(wave-1)*.22)
+const reinforcementDelay = (wave: number) => wave === 1 ? 4.05 : Math.max(2.1,3.77-(wave-1)*.22)
 const CROW_LURE_TIME = 2.4
 type Toss = Point & { from: Point; to: Point; left: number }
 export type UpgradeId = 'power' | 'tempo' | 'boots' | 'armor' | 'spread' | 'pierce'
@@ -280,7 +280,8 @@ export class Survival {
   private movePet(dt: number, dx: number, dz: number) {
     if (!this.pet || !this.petTrail) return
     const charm=this.pet==='raccoon' ? this.hiddenCharm : null
-    const tracking=this.petTrail.advance(dt,this.player,dx,dz,charm ? [charm.point] : fetchesCoins(this.pet) ? this.coinDrops : [])
+    const fetchingCoins = fetchesCoins(this.pet)
+    const tracking=this.petTrail.advance(dt,this.player,dx,dz,charm ? [charm.point] : fetchingCoins ? this.coinDrops : [],fetchingCoins)
     if (!charm || !tracking) return
     charm.revealDelay=(charm.revealDelay ?? .28)-dt
     if (charm.revealDelay>0) return
@@ -292,7 +293,7 @@ export class Survival {
   private createEnemy(type: EnemyType, point: Point) {
     const scale = 1 + (this.wave - 1) * .105
     const hp = Math.round((type === 'boss' ? 365 : type === 'tank' ? 120 : type === 'runner' ? 39 : 49) * scale)
-    const speed = (paceOf[type] + Math.min(1.15, (this.wave - 1) * .095)) * (type === 'boss' ? 1 : .95)
+    const speed = (paceOf[type] + Math.min(1.15, (this.wave - 1) * .095)) * (type === 'boss' ? 1 : this.wave === 1 ? .95 : 1.01)
     const enemy: Enemy = { ...point, id: ++this.serial, type, hp, max: hp, speed, angle: Math.atan2(this.player.x-point.x,this.player.z-point.z), flash: 0, strike: .45, stride: 0, pace: 0, via: null }
     this.enemies.push(enemy)
     return enemy
@@ -483,7 +484,7 @@ export class Survival {
     for (let i=this.coinDrops.length-1;i>=0;i--) {
       const coin = this.coinDrops[i]
       if (expire && (coin.life-=dt)<=0) { this.coinDrops.splice(i,1); continue }
-      const petPickup = collector && (collector.x-coin.x)**2+(collector.z-coin.z)**2<.91**2 && clearPath(coin,collector,.03)
+      const petPickup = collector && (collector.x-coin.x)**2+(collector.z-coin.z)**2<PET_COIN_PICKUP_RADIUS**2 && clearPath(coin,collector,.03)
       if (!petPickup && !pull(coin)) continue
       this.coinDrops.splice(i,1); this.gainCoins(coin.value)
     }

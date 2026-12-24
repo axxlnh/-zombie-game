@@ -2,8 +2,8 @@ import { clearPath, fits, Routes, slide, type Point } from './arena'
 
 export const PET_PRICE = 30
 export const pets = {
-  dog: { name: '강아지', color: '#ffcc95', ability: '근처에 떨어진 코인을 대신 주워요.' },
-  cat: { name: '고양이', color: '#c0b4ff', ability: '근처에 떨어진 코인을 대신 주워요.' },
+  dog: { name: '강아지', color: '#ffcc95', ability: '조금 멀리 떨어진 코인도 찾아서 주워요.' },
+  cat: { name: '고양이', color: '#c0b4ff', ability: '조금 멀리 떨어진 코인도 찾아서 주워요.' },
   rabbit: { name: '토끼', color: '#9cebd6', ability: '이동 속도가 12% 빨라져요.' },
   bat: { name: '박쥐', color: '#eaafff', ability: '웨이브마다 첫 물림을 막아요.' },
   raccoon: { name: '너구리', color: '#ffd48f', ability: '웨이브마다 근처에서 숨은 체력 조각을 찾아요. 발견하면 최대 체력 +1!' },
@@ -13,6 +13,10 @@ export type Pet = keyof typeof pets
 export const petIds = Object.keys(pets) as Pet[]
 export type PetNotice = 'guard' | 'charm' | 'lure'
 export const fetchesCoins = (pet: Pet | null) => pet === 'dog' || pet === 'cat'
+export const PET_COIN_PICKUP_RADIUS = 1.15
+
+const coinFetch = { search: 5.1, roam: 5.75, leash: 6 }
+const charmFetch = { search: 3.9, roam: 4.55, leash: 4.8 }
 
 const radius = .43
 const positions = [1.66,-1.66,0] as const
@@ -45,13 +49,14 @@ export class PetTrail {
     this.point.x=p.x; this.point.z=p.z
   }
 
-  advance(dt: number, leader: Leader, dx: number, dz: number, pickups: readonly Point[]) {
+  advance(dt: number, leader: Leader, dx: number, dz: number, pickups: readonly Point[], fetchingCoins: boolean) {
     if (Math.hypot(dx,dz)>.006) this.heading=Math.atan2(dx,dz)
     const p=this.point, gap=distance(p,leader)
-    let target=this.positionBeside(leader), fetching=false, nearest=3.9
-    if (gap<4.55) for (const pickup of pickups) {
+    const limits = fetchingCoins ? coinFetch : charmFetch
+    let target=this.positionBeside(leader), fetching=false, nearest=limits.search
+    if (gap<limits.roam) for (const pickup of pickups) {
       const d=distance(p,pickup)
-      if (d<nearest && distance(pickup,leader)<4.8 && clearPath(p,pickup,radius)) {
+      if (d<nearest && distance(pickup,leader)<limits.leash && clearPath(p,pickup,radius)) {
         target=pickup; nearest=d; fetching=true
       }
     }
