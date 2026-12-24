@@ -26,7 +26,7 @@ const LOOT_TIME = 3, LOOT_RADIUS = 2.65, PICKUP_RADIUS = .58, LOOT_SPEED = 11
 const GRENADE_LIMIT = 8
 const ACTIVE_ENEMY_LIMIT = 46
 const SHOT_RANGE = 27, SHOT_SPEED = 29, MIN_SHOT_INTERVAL = .075
-const TOUCH_AIM_RANGE = 14, TOUCH_AIM_CONE = Math.PI / 9, TOUCH_HIT_BONUS = .14
+const TOUCH_AIM_RANGE = 17, TOUCH_AIM_CONE = 55*Math.PI/180, TOUCH_NEAR_RANGE = 4.5, TOUCH_HIT_BONUS = .26
 const SPREAD_ANGLES = [-.22, .22]
 export const SHOT_LIMIT = (1+SPREAD_ANGLES.length)*Math.ceil(SHOT_RANGE/SHOT_SPEED/MIN_SHOT_INTERVAL)
 const reinforcementDelay = (wave: number) => Math.max(2.35,4.05-(wave-1)*.22)
@@ -376,6 +376,7 @@ export class Survival {
       p.angle = Math.atan2(x,z) - Math.asin(Math.min(.85,MUZZLE.side/Math.hypot(x,z)))
     }
     else if (moveLength > .1) p.angle = Math.atan2(input.move.x, input.move.z)
+    if (input.forward && input.fire && !rolling) p.angle = this.touchShotAngle(p.angle)
     if ((aim || input.forward) && input.fire && !rolling && this.cooldown <= 0) this.shoot(input.forward === true)
     if (input.throw && this.grenades && !this.toss) this.throwAt(tossAim)
 
@@ -529,29 +530,35 @@ export class Survival {
     this.sparks.push({ x: enemy.x,z: enemy.z,life: enemy.hp <= 0 ? .31 : .15,boss: enemy.type === 'boss' })
   }
 
-  private touchShotAngle(origin: Point, dx: number, dz: number) {
-    let correction = 0, best = TOUCH_AIM_CONE
+  private touchShotAngle(facing: number) {
+    const p = this.player, dx = Math.sin(facing), dz = Math.cos(facing)
+    let angle = facing, best = Infinity
     for (const enemy of this.enemies) {
       if (enemy.hp <= 0) continue
-      const x=enemy.x-origin.x, z=enemy.z-origin.z
-      const distance=x*x+z*z, forward=x*dx+z*dz
-      if (forward<=0 || distance>TOUCH_AIM_RANGE**2) continue
-      const offset=Math.atan2(x*dz-z*dx,forward), error=Math.abs(offset)
-      if (error>=best || !clearPath(origin,enemy,.04)) continue
-      best=error; correction=offset
+      const x=enemy.x-p.x, z=enemy.z-p.z, distance=Math.hypot(x,z)
+      if (distance<.06 || distance>TOUCH_AIM_RANGE) continue
+      const error=Math.abs(Math.atan2(x*dz-z*dx,x*dx+z*dz))
+      const ahead=error<=TOUCH_AIM_CONE
+      if (!ahead && distance>TOUCH_NEAR_RANGE) continue
+      const score=ahead ? error/TOUCH_AIM_CONE*.35+distance/TOUCH_AIM_RANGE : 2+distance/TOUCH_NEAR_RANGE
+      if (score>=best || !clearPath(p,enemy,.04)) continue
+      const next=Math.atan2(x,z)-Math.asin(Math.min(.85,MUZZLE.side/distance))
+      const nx=Math.sin(next), nz=Math.cos(next)
+      const muzzle={x:p.x+nx*MUZZLE.forward+nz*MUZZLE.side,z:p.z+nz*MUZZLE.forward-nx*MUZZLE.side}
+      if (!clearPath(p,muzzle,0) || !clearPath(muzzle,enemy,.04)) continue
+      best=score; angle=next
     }
-    return correction
+    return angle
   }
 
   private shoot(touch = false) {
     const p = this.player, dx = Math.sin(p.angle), dz = Math.cos(p.angle)
     const x = p.x + dx*MUZZLE.forward + dz*MUZZLE.side, z = p.z + dz*MUZZLE.forward - dx*MUZZLE.side
-    const angle = touch ? p.angle+this.touchShotAngle({x,z},dx,dz) : p.angle
-    this.shots.push({ x,z,dx: touch ? Math.sin(angle) : dx,dz: touch ? Math.cos(angle) : dz,left: SHOT_RANGE,power: this.damage,pierce: this.pierce,hit: [],touch })
+    this.shots.push({ x,z,dx,dz,left: SHOT_RANGE,power: this.damage,pierce: this.pierce,hit: [],touch })
     if (this.spread) {
       const power = this.damage*(.35+.15*(this.spread-1))
       for (const offset of SPREAD_ANGLES) {
-        const spreadAngle = angle+offset
+        const spreadAngle = p.angle+offset
         this.shots.push({ x,z,dx: Math.sin(spreadAngle),dz: Math.cos(spreadAngle),left: SHOT_RANGE,power,pierce: this.pierce,hit: [],touch })
       }
     }
