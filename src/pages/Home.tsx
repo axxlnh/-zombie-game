@@ -12,7 +12,7 @@ import { accessories, accessoryIds, defaultLook, type Accessory, type Look } fro
 import { pets, type Pet } from '../game/pets'
 import { PetIcon, PetRack } from './PetRack'
 
-const initial: Stats = { phase: 'idle', wave: 1, hp: 100, maxHp: 100, kills: 0, remaining: 7, elapsed: 0, boss: null, choices: [], cleared: 0, heal: 0, coins: 0, earned: 0, coinGain: 0, score: 0, grenades: 2, roll: 0, lootSeconds: 0, canThrow: true, canResupply: true, purchase: null, owned: [], worn: [], pet: null, ownedPets: [], petGuard: false, petNotice: null }
+const initial: Stats = { phase: 'idle', wave: 1, hp: 100, maxHp: 100, kills: 0, remaining: 7, elapsed: 0, boss: null, choices: [], cleared: 0, heal: 0, coins: 0, earned: 0, coinGain: 0, score: 0, grenades: 2, roll: 0, lootSeconds: 0, canThrow: true, canResupply: true, purchase: null, owned: [], worn: [], pet: null, ownedPets: [], petGuard: false, crowReady: false, petNotice: null }
 const upgradeIcons = { power: Crosshair, tempo: Zap, boots: Footprints, armor: Shield, spread: GitFork, pierce: CircleDot }
 const accessoryIcons = { ribbon: Ribbon, glasses: Glasses, necklace: Star, cap: null, mask: VenetianMask, clip: Sparkles, crown: Crown }
 
@@ -251,8 +251,14 @@ export default function Home() {
       <div className="hud">
         <div className="hud-left"><div className="health hud-pill"><Heart size={17} fill="currentColor" aria-hidden="true"/><div className="health-track" role="progressbar" aria-label="체력" aria-valuenow={hp} aria-valuemax={maxHp}><i style={{ width: `${hp/maxHp*100}%` }}/></div><strong>{hp}<span className="health-max"> / {maxHp}</span></strong></div>
           <div className="hud-wave"><strong>웨이브 <b data-testid="wave">{stats.wave}</b></strong><span>남은 좀비 <b data-testid="remaining">{stats.remaining}</b></span></div>
-          {stats.pet && <div className="hud-pet" style={{color:pets[stats.pet].color}}><PetIcon pet={stats.pet} size={15}/> {pets[stats.pet].name}{stats.pet==='bat' && <span>{stats.petGuard ? '방어 준비' : '방어 소진'}</span>}</div>}
-          <div className="hud-feedback" aria-live="polite" aria-atomic="true">{stats.heal > 0 && <span><Heart size={14} fill="currentColor" aria-hidden="true"/> 체력 +{stats.heal}</span>}{stats.coinGain>0 && <span className="coin-feedback"><Coins size={14} aria-hidden="true"/> 코인 +{stats.coinGain}</span>}{stats.petNotice==='guard' && <span className="pet-feedback"><Shield size={14} aria-hidden="true"/> 박쥐가 물림을 막았어요</span>}{stats.petNotice==='charm' && <span className="charm-feedback"><Heart size={14} aria-hidden="true"/> 체력 조각 발견 · 최대 체력 +1</span>}</div></div>
+          {stats.pet && <div className="hud-pet" style={{color:pets[stats.pet].color}}><PetIcon pet={stats.pet} size={15}/> {pets[stats.pet].name}{stats.pet==='bat' && <span>{stats.petGuard ? '방어 준비' : '방어 소진'}</span>}{stats.pet==='crow' && (phase==='playing'||phase==='paused') && <span>{stats.crowReady ? '유인 준비' : '유인 소진'}</span>}</div>}
+          <div className="hud-feedback" aria-live="polite" aria-atomic="true">
+            {stats.heal > 0 && <span><Heart size={14} fill="currentColor" aria-hidden="true"/> 체력 +{stats.heal}</span>}
+            {stats.coinGain>0 && <span className="coin-feedback"><Coins size={14} aria-hidden="true"/> 코인 +{stats.coinGain}</span>}
+            {stats.petNotice==='guard' && <span className="pet-feedback"><Shield size={14} aria-hidden="true"/> 박쥐가 물림을 막았어요</span>}
+            {stats.petNotice==='charm' && <span className="charm-feedback"><Heart size={14} aria-hidden="true"/> 체력 조각 발견 · 최대 체력 +1</span>}
+            {stats.petNotice==='lure' && <span className="pet-feedback"><PetIcon pet="crow" size={14}/> 까마귀가 좀비를 유인했어요</span>}
+          </div></div>
         <div className="hud-right"><div className="hud-pill" aria-label={`처치 수 ${stats.kills}`}><Skull size={16} aria-hidden="true"/><strong data-testid="kills">{stats.kills}</strong></div><div className="hud-pill hud-coin" aria-label={`코인 ${stats.coins}개`}><Coins size={16} aria-hidden="true"/><strong data-testid="coins">{stats.coins}</strong></div><div className="hud-pill hud-time" aria-label={`생존 시간 ${clock(stats.elapsed)}`}><Timer size={16} aria-hidden="true"/><strong>{clock(stats.elapsed)}</strong></div><button type="button" className="hud-pause" onClick={resume} disabled={phase === 'cleared'} aria-label="일시 정지"><Pause size={18} aria-hidden="true"/></button></div>
       </div>
       {stats.boss !== null && <div className="boss-hud"><span><Skull size={15} aria-hidden="true"/> 보스 좀비</span><div role="progressbar" aria-label="보스 체력" aria-valuenow={Math.ceil(stats.boss*100)}><i style={{ width: `${stats.boss*100}%` }}/></div></div>}

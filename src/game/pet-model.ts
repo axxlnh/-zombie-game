@@ -2,19 +2,30 @@ import * as T from 'three'
 import type { Pet, PetTrail } from './pets'
 import { block, flat, softBlock, surface } from './world'
 
-const palettes = { dog:['#db9c67','#fff0d1','#a36a53','#f68991'], cat:['#61577f','#d0b6e8','#4d4166','#91ffce'], rabbit:['#a5dac9','#ecfff6','#6aaba5','#ff9bbd'], bat:['#68519a','#cbb1ff','#382956','#f69ae2'], raccoon:['#8796ae','#e0e5ed','#343a56','#ffc77d'] } as const
+const palettes = { dog:['#db9c67','#fff0d1','#a36a53','#f68991'], cat:['#61577f','#d0b6e8','#4d4166','#91ffce'], rabbit:['#a5dac9','#ecfff6','#6aaba5','#ff9bbd'], bat:['#68519a','#cbb1ff','#382956','#f69ae2'], raccoon:['#8796ae','#e0e5ed','#343a56','#ffc77d'], crow:['#283349','#51698f','#181f34','#96deff'] } as const
 
 export function makePetModel(kind: Pet, halo: T.Texture) {
   const actor=new T.Group(), rig=new T.Group(), head=new T.Group(), tail=new T.Group()
   actor.name=`pet-${kind}`; actor.add(rig); rig.add(head,tail)
-  const flying=kind==='bat', hopping=kind==='rabbit', puppy=kind==='dog', kitten=kind==='cat'
+  const crow=kind==='crow', flying=kind==='bat'||crow, hopping=kind==='rabbit', puppy=kind==='dog', kitten=kind==='cat'
   const [base,accent,shadow,detail]=palettes[kind]
   const fur=surface(base), tip=surface(accent), dark=surface(shadow), trim=surface(detail,'#4b254e'), ink=surface('#261936'), light=surface('#fff4d9','#805d56')
   const shade=new T.MeshBasicMaterial({map:halo,color:'#130a26',transparent:true,opacity:flying ? .44 : .66,depthWrite:false})
   flat(actor,shade,0,0,1.82,flying ? 1.25 : 1.62,.04)
 
   const legs: T.Group[] = [], wings: T.Group[] = []
-  if (flying) {
+  if (crow) {
+    softBlock(rig,fur,0,.27,-.09,.45,.39,.68)
+    head.position.set(0,.52,.17)
+    softBlock(head,dark,0,-.11,.36,.17,.14,.37).rotation.x=.14
+    block(head,tip,0,-.055,.421,.139,.035,.25)
+    for (const side of [-1,1]) {
+      softBlock(tail,dark,side*.095,.185,-.48,.16,.083,.43).rotation.y=-side*.18
+      const wing=new T.Group(); wings.push(wing); wing.position.set(side*.19,.32,-.07); rig.add(wing)
+      softBlock(wing,tip,side*.22,0,0,.55,.11,.38).rotation.y=side*.22
+      for (let i=0;i<4;i++) softBlock(wing,dark,side*(.32+i*.13),-.024,-.19-i*.018,.16,.08,.48-i*.06).rotation.y=side*.35
+    }
+  } else if (flying) {
     softBlock(rig,fur,0,.29,-.04,.47,.49,.43)
     softBlock(rig,tip,0,.253,.168,.29,.32,.069)
     head.position.set(0,.57,.079)
@@ -63,17 +74,17 @@ export function makePetModel(kind: Pet, halo: T.Texture) {
   if (!flying) softBlock(head,tip,0,-.094,.238,puppy ? .328 : .236,.164,.186)
   for (const side of [-1,1]) {
     if (kind==='raccoon') softBlock(head,dark,side*.136,.019,.243,.238,.146,.086).rotation.z=-side*.235
-    softBlock(head,kitten ? trim : ink,side*.139,.038,.264,.086,.105,.048)
+    softBlock(head,kitten || crow ? trim : ink,side*.139,.038,.264,.086,.105,.048)
     block(head,light,side*.139-.015,.061,.291,.026,.028,.016)
     if (hopping) softBlock(head,trim,side*.169,-.064,.261,.071,.037,.026)
   }
-  softBlock(head,hopping ? trim : ink,0,-.06,flying ? .257 : .34,.083,.062,.062)
+  if (!crow) softBlock(head,hopping ? trim : ink,0,-.06,flying ? .257 : .34,.083,.062,.062)
   rig.scale.setScalar(flying ? 1.13 : 1.3)
 
   return { actor, draw(trail: PetTrail,time: number,reduced: boolean) {
     actor.position.set(trail.point.x,0,trail.point.z); actor.rotation.y=trail.angle
     const stride=reduced ? 0 : Math.sin(trail.stride)*trail.pace
-    rig.position.y=flying ? 1.43+Math.sin(time*4.5)*.12 : hopping ? Math.abs(stride)*.24 : Math.abs(stride)*.062
+    rig.position.y=flying ? (crow ? 1.76 : 1.43)+Math.sin(time*4.5)*.12 : hopping ? Math.abs(stride)*.24 : Math.abs(stride)*.062
     for (let i=0;i<legs.length;i++) legs[i].rotation.x=stride*(i===0 || i===3 ? .64 : -.64)
     tail.rotation.y=reduced ? 0 : Math.sin(time*5.5)*(puppy ? .37 : .14)
     for (let i=0;i<wings.length;i++) wings[i].rotation.z=(i===0 ? 1 : -1) * (.16 + Math.sin(time*11)*.36)

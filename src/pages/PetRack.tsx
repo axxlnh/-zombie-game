@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Cat, Dog, Rabbit } from 'lucide-react'
+import { Bird, Cat, Dog, Rabbit } from 'lucide-react'
 import { PET_PRICE, petIds, pets, type Pet } from '../game/pets'
 import type { Stats } from '../game/simulation'
 
@@ -7,6 +7,7 @@ export function PetIcon({ pet, size = 19 }: { pet: Pet; size?: number }) {
   if (pet==='dog') return <Dog size={size} aria-hidden="true"/>
   if (pet==='cat') return <Cat size={size} aria-hidden="true"/>
   if (pet==='rabbit') return <Rabbit size={size} aria-hidden="true"/>
+  if (pet==='crow') return <Bird size={size} aria-hidden="true"/>
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     {pet==='bat' ? <path d="M10 11 9 7l3 2 3-2-1 4c4-2 5-5 8-5l-2 9c-2-2-4-1-4 2-2-1-3 0-4 2-1-2-2-3-4-2 0-3-2-4-4-2L2 6c3 0 4 3 8 5Z"/>
       : <><path d="M4 10 3 4l5 3c2-1 6-1 8 0l5-3-1 6 2 4-4 4-6 3-6-3-4-4z"/><path d="m5 12 4-1 2 3-3 2-3-2m14-2-4-1-2 3 3 2 3-2m-8 3h2"/></>}
