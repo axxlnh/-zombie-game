@@ -1,5 +1,7 @@
 import * as T from 'three'
 import { makeAvatar } from './avatar'
+import { makePetModel } from './pet-model'
+import type { Pet } from './pets'
 import { BLAST_RADIUS, BLAST_TIME, COIN_LIMIT, GIFT_LIMIT, ROLL_TIME, SHOT_LIMIT, TOSS_TIME, ZOMBIE_HIT_TIME, Survival, type Cue, type EnemyType, type Point, type Purchase, type Stats, type UpgradeId } from './simulation'
 import { defaultLook, MUZZLE, type Accessory, type Look } from './wardrobe'
 import { block, cube, dress, flat, haloTexture, roundedCube, softBlock, surface } from './world'
@@ -181,6 +183,7 @@ class Sound {
       case 'contact': this.tone('triangle',265,152,.083,.058); break
       case 'hit': this.tone('sawtooth',140,53,.19,.052); this.tone('triangle',121,45,.22,.075); break
       case 'shot': this.tone('triangle',198,49,.078,.054); break
+      case 'guard': this.tone('sine',392,785,.21,.066); this.tone('triangle',588,880,.18,.036,.06); break
       case 'wave': this.tone('sine',220,500,.21,.075); break
       case 'heal': this.tone('sine',454,810,.18,.073); break
       case 'coin': this.tone('sine',720,1110,.125,.055); break
@@ -201,6 +204,8 @@ export function createField(host: HTMLElement, report: (stats: Stats) => void, d
   const fill = new T.DirectionalLight('#ffd9b7',1.15); fill.position.set(12,9,10); scene.add(fill)
   const halo = haloTexture(); dress(scene,halo)
   const actors = makeActors(scene,halo), player = makeAvatar(); scene.add(player.actor)
+  const petModels = new Map<Pet,ReturnType<typeof makePetModel>>()
+  let shownPet: Pet | null = null
   flat(player.actor,new T.MeshBasicMaterial({ map:halo,color:'#060315',transparent:true,opacity:.84,depthWrite:false }),0,0,3.5,2.5,.012)
   const playerRing = new T.Mesh(new T.RingGeometry(.86,.91,36),new T.MeshBasicMaterial({ color:'#9accff',transparent:true,opacity:.68,side:T.DoubleSide }))
   playerRing.position.y=.078; playerRing.rotation.x=-Math.PI/2; player.actor.add(playerRing)
@@ -252,8 +257,9 @@ export function createField(host: HTMLElement, report: (stats: Stats) => void, d
   const sync = (force = false) => {
     const state = game.stats()
     const token = `${state.phase}/${state.wave}/${state.hp}/${state.kills}/${state.remaining}/${Math.round((state.boss ?? -1)*100)}/${state.elapsed}/${state.heal}/${state.coins}/${state.coinGain}/${state.grenades}/${state.roll}/${state.canThrow}/${state.purchase}/${state.lootSeconds}`
-    if (token === snapshot && !force) return
-    snapshot = token; report(state)
+    const signature = `${token}/${state.pet}/${state.petGuard}/${state.petNotice}`
+    if (signature === snapshot && !force) return
+    snapshot = signature; report(state)
   }
 
   const resize = () => {
@@ -277,6 +283,18 @@ export function createField(host: HTMLElement, report: (stats: Stats) => void, d
     const wobble = game.phase === 'idle' ? Math.sin(clock*2)*.026 : game.phase==='ended' ? 0 : Math.sin(p.step)*.48
     player.left.rotation.x = wobble; player.right.rotation.x = -wobble
     player.torso.material = game.hurt > 0 && !reduced.matches ? player.lit : player.cloth
+    const pet=game.phase==='ended' ? null : game.pet
+    if (shownPet!==pet) {
+      const last=shownPet && petModels.get(shownPet)
+      if (last) last.actor.visible=false
+      if (pet) {
+        let companion=petModels.get(pet)
+        if (!companion) { companion=makePetModel(pet,halo); petModels.set(pet,companion); scene.add(companion.actor) }
+        companion.actor.visible=true
+      }
+      shownPet=pet
+    }
+    if (pet && game.petTrail) petModels.get(pet)?.draw(game.petTrail,clock,reduced.matches)
     const ids = new Set(game.enemies.map(enemy => enemy.id))
     for (const [id, e] of enemies) if (!ids.has(id)) {
       e.actor.visible = false; inactive[enemyTypes.get(id)!].push(e); enemies.delete(id); enemyTypes.delete(id)
@@ -419,6 +437,11 @@ export function createField(host: HTMLElement, report: (stats: Stats) => void, d
     select: (id: UpgradeId) => { game.select(id); resetInput(); sync(true) },
     buy: (item: Purchase) => { game.buy(item); sync(true) },
     accessory: (id: Accessory) => { game.toggleAccessory(id); player.setLook(look,game.worn); draw(performance.now()/1000,0); sync(true) },
+    pet: (id: Pet) => {
+      if (!game.togglePet(id)) return false
+      draw(performance.now()/1000,0); sync(true)
+      return true
+    },
     next: () => { game.next(); resetInput(); sync(true) },
     stick: (x: number,z: number) => { joystick = { x,z }; aim = null },
     fire: (down: boolean,hold = true) => { touchFire=down && hold; if (down) { touchTap=true; aim=null } },

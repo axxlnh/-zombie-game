@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState, type PointerEvent, type ReactNode, type RefObject } from 'react'
-import { Bomb, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleDot, Coins, Crosshair, Footprints, Gamepad2, GitFork, Glasses, Heart, House, Lock, Mouse, Pause, Play, Ribbon, RotateCcw, Shield, Skull, Smartphone, Star, Timer, Trophy, Volume2, VolumeX, Zap } from 'lucide-react'
+import { Bomb, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleDot, Coins, Crosshair, Crown, Footprints, Gamepad2, GitFork, Glasses, Heart, House, Lock, Mouse, Pause, Play, Ribbon, RotateCcw, Shield, Skull, Smartphone, Sparkles, Star, Timer, Trophy, VenetianMask, Volume2, VolumeX, Zap } from 'lucide-react'
 import type { Field } from '../game/field'
 import { SUPPLY_PRICE, UPGRADE_PRICE, upgrades, type Purchase, type Stats, type UpgradeId } from '../game/simulation'
 import { clock } from '../game/result'
@@ -9,10 +9,12 @@ import { RunResult } from './RunResult'
 import { saveBest, type RecordResult } from '../game/best'
 import { CharacterSetup } from './CharacterSetup'
 import { accessories, accessoryIds, defaultLook, type Accessory, type Look } from '../game/wardrobe'
+import { pets, type Pet } from '../game/pets'
+import { PetIcon, PetRack } from './PetRack'
 
-const initial: Stats = { phase: 'idle', wave: 1, hp: 100, maxHp: 100, kills: 0, remaining: 7, elapsed: 0, boss: null, choices: [], cleared: 0, heal: 0, coins: 0, earned: 0, coinGain: 0, score: 0, grenades: 2, roll: 0, waveCoins: 0, lootSeconds: 0, canThrow: true, canResupply: true, purchase: null, owned: [], worn: [] }
+const initial: Stats = { phase: 'idle', wave: 1, hp: 100, maxHp: 100, kills: 0, remaining: 7, elapsed: 0, boss: null, choices: [], cleared: 0, heal: 0, coins: 0, earned: 0, coinGain: 0, score: 0, grenades: 2, roll: 0, waveCoins: 0, lootSeconds: 0, canThrow: true, canResupply: true, purchase: null, owned: [], worn: [], pet: null, ownedPets: [], petGuard: false, petNotice: null }
 const upgradeIcons = { power: Crosshair, tempo: Zap, boots: Footprints, armor: Shield, spread: GitFork, pierce: CircleDot }
-const accessoryIcons = { ribbon: Ribbon, glasses: Glasses, necklace: Star }
+const accessoryIcons = { ribbon: Ribbon, glasses: Glasses, necklace: Star, cap: null, mask: VenetianMask, clip: Sparkles, crown: Crown }
 
 function Crest() {
   return <svg className="crest" viewBox="0 0 300 118" fill="none" aria-hidden="true">
@@ -77,10 +79,10 @@ function AccessoryRack({ stats, equip }: { stats: Stats; equip: (item: Accessory
     <p>장식은 전투 능력에 영향을 주지 않아요.</p>
     <ul>{accessoryIds.map(id=>{
       const item=accessories[id], unlocked=stats.cleared>=item.wave, owned=stats.owned.includes(id), worn=stats.worn.includes(id)
-      const Icon=id==='cap' ? null : accessoryIcons[id]
-      return <li className={worn ? 'accessory-worn' : undefined} key={id}>
+      const Icon=accessoryIcons[id]
+      return <li className={`${id==='crown' ? 'accessory-rare' : ''}${worn ? ' accessory-worn' : ''}`} key={id}>
         <span className="accessory-icon" style={{color:item.color}}>{Icon ? <Icon size={19} aria-hidden="true"/> : <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M3 15v-2a7 7 0 0 1 14 0v2H3Zm14 0 4 2v2h-9l-4-4M10 6v3" strokeLinejoin="round"/></svg>}</span>
-        <div><strong>{item.name}</strong><small>{worn ? '착용 중' : owned ? '보유 중' : unlocked ? `${item.price}코인` : <><Lock size={12} aria-hidden="true"/> {item.wave}웨이브 돌파 후</>}</small></div>
+        <div><strong>{item.name}</strong><small>{worn ? '착용 중' : owned ? '보유 중' : unlocked ? `${item.price}코인` : <><Lock size={12} aria-hidden="true"/> {item.wave}웨이브 돌파 후{id==='crown' ? ` · ${item.price}코인` : ''}</>}</small></div>
         {unlocked ? <button type="button" className="accessory-action" disabled={!owned && stats.coins<item.price} aria-label={`${item.name} ${worn ? '벗기' : owned ? '착용' : '구매'}`} onClick={()=>{
           equip(id); setNotice(worn ? `${item.name}: 착용을 해제했어요.` : owned ? `${item.name}: 착용했어요.` : `${item.name}: 구입하고 착용했어요.`)
         }}>{worn ? '벗기' : owned ? '착용' : '구매'}</button> : null}
@@ -90,8 +92,9 @@ function AccessoryRack({ stats, equip }: { stats: Stats; equip: (item: Accessory
   </section>
 }
 
-function UpgradeShop({ stats, buy, equip, next }: { stats: Stats; buy: (item: Purchase) => void; equip: (item: Accessory) => void; next: () => void }) {
+function UpgradeShop({ stats, buy, equip, togglePet, next }: { stats: Stats; buy: (item: Purchase) => void; equip: (item: Accessory) => void; togglePet: (pet: Pet) => boolean; next: () => void }) {
   const [selection,setSelection] = useState<UpgradeId>(stats.choices[0])
+  const [shelf,setShelf] = useState<'wardrobe' | 'pets'>('wardrobe')
   const item = upgrades.find(entry => entry.id === selection)
   const bought = stats.purchase==='grenades' ? '수류탄 보급' : upgrades.find(entry => entry.id===stats.purchase)?.name
   return <>
@@ -104,7 +107,11 @@ function UpgradeShop({ stats, buy, equip, next }: { stats: Stats; buy: (item: Pu
       </select><small>{item?.value}</small><button type="button" className="neon" disabled={stats.coins<UPGRADE_PRICE} onClick={()=>buy(selection)}><Coins size={17} aria-hidden="true"/> {UPGRADE_PRICE}코인에 강화</button></div>
       <div className="shop-item"><strong>수류탄 보급</strong><small>{stats.canResupply ? '수류탄 +2 · 최대 8개' : '수류탄이 가득 찼어요'}</small><button type="button" className="neon" disabled={stats.coins<SUPPLY_PRICE || !stats.canResupply} onClick={()=>buy('grenades')}><Bomb size={17} aria-hidden="true"/> {SUPPLY_PRICE}코인에 보급</button></div>
     </div>}
-    <AccessoryRack stats={stats} equip={equip}/>
+    <div className="shop-shelves" role="group" aria-label="보급소 진열대">
+      <button type="button" aria-pressed={shelf==='wardrobe'} onClick={()=>setShelf('wardrobe')}><Ribbon size={17} aria-hidden="true"/> 꾸미기</button>
+      <button type="button" aria-pressed={shelf==='pets'} onClick={()=>setShelf('pets')}><PetIcon pet="dog" size={17}/> 동료 펫</button>
+    </div>
+    {shelf==='wardrobe' ? <AccessoryRack stats={stats} equip={equip}/> : <PetRack stats={stats} toggle={togglePet}/>}
     <button type="button" className="neon primary dialog-next" onClick={next}><Play size={17} aria-hidden="true"/> 다음 웨이브 시작</button>
   </>
 }
@@ -137,7 +144,7 @@ function WaveClear({ stats, continueToUpgrades }: { stats: Stats; continueToUpgr
   </dialog>
 }
 
-function Overlay({ stats, select, buy, equip, next, resume, restart, home, audio, toggleAudio, children }: { stats: Stats; select: (id: UpgradeId) => void; buy: (item: Purchase) => void; equip: (item: Accessory) => void; next: () => void; resume: () => void; restart: () => void; home: () => void; audio: boolean; toggleAudio: () => void; children: ReactNode }) {
+function Overlay({ stats, select, buy, equip, togglePet, next, resume, restart, home, audio, toggleAudio, children }: { stats: Stats; select: (id: UpgradeId) => void; buy: (item: Purchase) => void; equip: (item: Accessory) => void; togglePet: (pet: Pet) => boolean; next: () => void; resume: () => void; restart: () => void; home: () => void; audio: boolean; toggleAudio: () => void; children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [confirm, setConfirm] = useState<'home' | 'restart' | null>(null)
   const ending = stats.phase==='ended'
@@ -166,7 +173,7 @@ function Overlay({ stats, select, buy, equip, next, resume, restart, home, audio
           return <button type="button" key={id} className="upgrade-choice" onClick={() => select(id)}><Icon size={21} aria-hidden="true"/><strong>{item.name}</strong><span>{item.value}</span><small>{item.detail}</small></button>
         })}
       </div>
-    </> : stats.phase === 'shop' ? <UpgradeShop stats={stats} buy={buy} equip={equip} next={next}/> : stats.phase === 'paused' ? <>
+    </> : stats.phase === 'shop' ? <UpgradeShop stats={stats} buy={buy} equip={equip} togglePet={togglePet} next={next}/> : stats.phase === 'paused' ? <>
       <div className="pause-emblem"><Crest/><h2 id="dialog-title"><Pause size={28} aria-hidden="true"/> {confirm ? '작전 종료' : '일시 정지'}</h2></div>
       {confirm ? <>
         <p>지금 진행 중인 게임을 끝낼까요?</p>
@@ -219,6 +226,7 @@ export default function Home() {
   const select = (id: UpgradeId) => field.current?.select(id)
   const buy = (item: Purchase) => field.current?.buy(item)
   const equip = (item: Accessory) => field.current?.accessory(item)
+  const togglePet = (pet: Pet) => field.current?.pet(pet) ?? false
   const next = () => { field.current?.next(); focusStage() }
   const home = () => { field.current?.home(); window.requestAnimationFrame(() => startButton.current?.focus({ preventScroll: true })) }
   const restart = () => start(chosen.current)
@@ -244,7 +252,8 @@ export default function Home() {
       <div className="hud">
         <div className="hud-left"><div className="health hud-pill"><Heart size={17} fill="currentColor" aria-hidden="true"/><div className="health-track" role="progressbar" aria-label="체력" aria-valuenow={hp} aria-valuemax={maxHp}><i style={{ width: `${hp/maxHp*100}%` }}/></div><strong>{hp}<span className="sr-only"> / {maxHp}</span></strong></div>
           <div className="hud-wave"><strong>웨이브 <b data-testid="wave">{stats.wave}</b></strong><span>남은 좀비 <b data-testid="remaining">{stats.remaining}</b></span></div>
-          <div className="hud-feedback" aria-live="polite" aria-atomic="true">{stats.heal > 0 && <span><Heart size={14} fill="currentColor" aria-hidden="true"/> 체력 +{stats.heal}</span>}{stats.coinGain>0 && <span className="coin-feedback"><Coins size={14} aria-hidden="true"/> 코인 +{stats.coinGain}</span>}</div></div>
+          {stats.pet && <div className="hud-pet" style={{color:pets[stats.pet].color}}><PetIcon pet={stats.pet} size={15}/> {pets[stats.pet].name}{stats.pet==='bat' && <span>{stats.petGuard ? '방어 준비' : '방어 소진'}</span>}</div>}
+          <div className="hud-feedback" aria-live="polite" aria-atomic="true">{stats.heal > 0 && <span><Heart size={14} fill="currentColor" aria-hidden="true"/> 체력 +{stats.heal}</span>}{stats.coinGain>0 && <span className="coin-feedback"><Coins size={14} aria-hidden="true"/> 코인 +{stats.coinGain}</span>}{stats.petNotice && <span className="pet-feedback">{stats.petNotice==='guard' ? <><Shield size={14} aria-hidden="true"/> 박쥐가 물림을 막았어요</> : <><Bomb size={14} aria-hidden="true"/> 너구리 보급 · 수류탄 +1</>}</span>}</div></div>
         <div className="hud-right"><div className="hud-pill" aria-label={`처치 수 ${stats.kills}`}><Skull size={16} aria-hidden="true"/><strong data-testid="kills">{stats.kills}</strong></div><div className="hud-pill hud-coin" aria-label={`코인 ${stats.coins}개`}><Coins size={16} aria-hidden="true"/><strong data-testid="coins">{stats.coins}</strong></div><div className="hud-pill hud-time" aria-label={`생존 시간 ${clock(stats.elapsed)}`}><Timer size={16} aria-hidden="true"/><strong>{clock(stats.elapsed)}</strong></div><button type="button" className="hud-pause" onClick={resume} disabled={phase === 'cleared'} aria-label="일시 정지"><Pause size={18} aria-hidden="true"/></button></div>
       </div>
       {stats.boss !== null && <div className="boss-hud"><span><Skull size={15} aria-hidden="true"/> 보스 좀비</span><div role="progressbar" aria-label="보스 체력" aria-valuenow={Math.ceil(stats.boss*100)}><i style={{ width: `${stats.boss*100}%` }}/></div></div>}
@@ -256,7 +265,7 @@ export default function Home() {
       </div>}
     </>}
     {phase === 'cleared' && <WaveClear stats={stats} continueToUpgrades={()=>field.current?.openUpgrades()}/>}
-    {(phase === 'paused' || phase === 'upgrade' || phase === 'shop' || phase === 'ended') && <Overlay key={phase} stats={stats} select={select} buy={buy} equip={equip} next={next} resume={resume} restart={restart} home={home} audio={audio} toggleAudio={toggleAudio}>
+    {(phase === 'paused' || phase === 'upgrade' || phase === 'shop' || phase === 'ended') && <Overlay key={phase} stats={stats} select={select} buy={buy} equip={equip} togglePet={togglePet} next={next} resume={resume} restart={restart} home={home} audio={audio} toggleAudio={toggleAudio}>
       {phase === 'ended' && (import.meta.env.LOCAL_RECORDS
         ? <RunResult stats={stats} restart={restart} home={home}>{bestResult && <ResultBest result={bestResult}/>}</RunResult>
         : <RankedRunResult stats={stats} runId={runId.current} restart={restart} home={home} openRank={openRecords}/>)}
