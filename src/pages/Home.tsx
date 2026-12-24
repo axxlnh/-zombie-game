@@ -92,7 +92,7 @@ function AccessoryRack({ stats, equip }: { stats: Stats; equip: (item: Accessory
   const [notice,setNotice] = useState('')
   return <section className="accessory-rack" aria-labelledby="accessory-title">
     <h3 id="accessory-title">꾸미기 상점</h3>
-    <p>장식은 전투 능력에 영향을 주지 않아요.</p>
+    <p>리본, 헤어핀, 모자, 왕관은 한 번에 하나만 쓸 수 있어요. 장식은 전투 능력에 영향을 주지 않아요.</p>
     <ul>{accessoryIds.map(id=>{
       const item=accessories[id], unlocked=stats.cleared>=item.wave, owned=stats.owned.includes(id), worn=stats.worn.includes(id)
       const Icon=accessoryIcons[id]
