@@ -275,7 +275,7 @@ export class Survival {
   private createEnemy(type: EnemyType, point: Point) {
     const scale = 1 + (this.wave - 1) * .105
     const hp = Math.round((type === 'boss' ? 365 : type === 'tank' ? 120 : type === 'runner' ? 39 : 49) * scale)
-    const speed = paceOf[type] + Math.min(1.15, (this.wave - 1) * .095)
+    const speed = (paceOf[type] + Math.min(1.15, (this.wave - 1) * .095)) * (type === 'boss' ? 1 : .95)
     const enemy: Enemy = { ...point, id: ++this.serial, type, hp, max: hp, speed, angle: Math.atan2(this.player.x-point.x,this.player.z-point.z), flash: 0, strike: .45, stride: 0, pace: 0, via: null }
     this.enemies.push(enemy)
     return enemy

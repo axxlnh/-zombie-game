@@ -115,7 +115,7 @@ function UpgradeShop({ stats, buy, equip, togglePet, next }: { stats: Stats; buy
   const bought = stats.purchase==='grenades' ? '수류탄 보급' : upgrades.find(entry => entry.id===stats.purchase)?.name
   return <>
     <div className="dialog-mark"><Coins size={17} aria-hidden="true"/> 보유 코인 <b>{stats.coins}</b></div>
-    <h2 id="dialog-title">심야 보급소</h2>
+    <h2 id="dialog-title" tabIndex={-1}>심야 보급소</h2>
     <p>{bought ? `${bought} 완료! 다음 웨이브를 시작할 수 있어요.` : '무료 강화는 적용됐어요. 원하면 하나를 더 구입하세요.'}</p>
     {!bought && <div className="shop-list">
       <div className="shop-item"><label htmlFor="shop-upgrade">추가 강화</label><select id="shop-upgrade" value={selection} onChange={event=>setSelection(event.target.value as UpgradeId)}>
@@ -164,13 +164,17 @@ function Overlay({ stats, select, buy, equip, togglePet, next, resume, restart, 
   const [confirm, setConfirm] = useState<'home' | 'restart' | null>(null)
   const ending = stats.phase==='ended'
   const upgrading = stats.phase==='upgrade'
+  const shopping = stats.phase==='shop'
   const [intro,setIntro] = useState(ending)
   useEffect(() => {
     const node = dialog.current
+    const title = upgrading || shopping ? node?.querySelector('h2') : null
+    // Set the native focus target before showModal so Safari never focuses the select on entry.
+    title?.setAttribute('autofocus','')
     node?.showModal()
-    if (upgrading) node?.querySelector('h2')?.focus({ preventScroll: true })
+    title?.focus({ preventScroll: true })
     return () => { if (node?.open) node.close() }
-  }, [upgrading])
+  }, [upgrading,shopping])
   useEffect(() => {
     if (!intro) return
     const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches
