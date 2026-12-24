@@ -3,6 +3,7 @@ import { slidePastBodies } from './movement'
 import { fetchesCoins, PET_PRICE, petIds, PetTrail, type Pet, type PetNotice } from './pets'
 import { runScore } from './scoring'
 import { accessories, MUZZLE, type Accessory } from './wardrobe'
+import { progressKeys, type WaveCheckpoint } from './checkpoint'
 export type { Point } from './arena'
 export type EnemyType = 'walker' | 'runner' | 'tank' | 'boss'
 export type Phase = 'idle' | 'playing' | 'looting' | 'paused' | 'cleared' | 'upgrade' | 'shop' | 'ended'
@@ -41,7 +42,7 @@ export const upgrades: { id: UpgradeId; name: string; detail: string; value: str
 
 export type Purchase = UpgradeId | 'grenades'
 export type Stats = { phase: Phase; wave: number; hp: number; maxHp: number; kills: number; remaining: number; elapsed: number; boss: number | null; choices: UpgradeId[]; cleared: number; heal: number; coinGain: number; coins: number; earned: number; score: number; grenades: number; roll: number; lootSeconds: number; canThrow: boolean; canResupply: boolean; purchase: Purchase | null; owned: Accessory[]; worn: Accessory[]; pet: Pet | null; ownedPets: Pet[]; petGuard: boolean; crowReady: boolean; petNotice: PetNotice | null }
-export type Input = { move: Point; aim: Point | null; fire: boolean; auto: boolean; roll?: boolean; throw?: boolean }
+export type Input = { move: Point; aim: Point | null; fire: boolean; auto: boolean; forward?: boolean; roll?: boolean; throw?: boolean }
 export type Cue = 'shot' | 'contact' | 'hit' | 'wave' | 'end' | 'heal' | 'coin' | 'blast' | 'roll' | 'guard' | 'charm' | 'lure'
 
 export const sizeOf = (type: EnemyType) => type === 'boss' ? 1.02 : type === 'tank' ? .69 : type === 'runner' ? .42 : .52
@@ -122,6 +123,19 @@ export class Survival {
   }
 
   start() { this.startWave(1) }
+
+  checkpoint(look: WaveCheckpoint['look']): WaveCheckpoint {
+    const progress=Object.fromEntries(progressKeys.map(key=>[key,this[key]])) as WaveCheckpoint['progress']
+    return { wave:this.wave, look, progress, owned:[...this.owned], worn:[...this.worn], ownedPets:[...this.ownedPets], pet:this.pet }
+  }
+
+  restore(save: WaveCheckpoint) {
+    for (const key of progressKeys) this[key]=save.progress[key]
+    this.cleared=save.wave-1
+    this.owned=[...save.owned]; this.worn=[...save.worn]; this.ownedPets=[...save.ownedPets]; this.pet=save.pet
+    if (this.pet) { this.petTrail=new PetTrail(); this.petTrail.place(this.player) }
+    this.startWave(save.wave)
+  }
 
   get giftReward() { return this.hp >= this.maxHp ? 'gold' : 'heart' }
   get canMove() { return this.phase === 'playing' || this.phase === 'looting' }
@@ -329,13 +343,14 @@ export class Survival {
 
     this.advanceShots(dt)
     this.advanceToss(dt)
-    let aim = input.aim
+    const aim = input.forward ? null : input.aim
+    let tossAim = aim
     if (input.auto) {
       let nearest = Infinity
-      aim = null
+      tossAim = null
       for (const enemy of this.enemies) {
         const d = (enemy.x - p.x) ** 2 + (enemy.z - p.z) ** 2
-        if (d < nearest) { nearest = d; aim = enemy }
+        if (d < nearest) { nearest = d; tossAim = enemy }
       }
     }
     if (rolling) p.angle = Math.atan2(movement.x,movement.z)
@@ -344,8 +359,8 @@ export class Survival {
       p.angle = Math.atan2(x,z) - Math.asin(Math.min(.85,MUZZLE.side/Math.hypot(x,z)))
     }
     else if (moveLength > .1) p.angle = Math.atan2(input.move.x, input.move.z)
-    if (aim && input.fire && !rolling && this.cooldown <= 0) this.shoot()
-    if (input.throw && this.grenades && !this.toss) this.throwAt(aim)
+    if ((aim || input.forward) && input.fire && !rolling && this.cooldown <= 0) this.shoot()
+    if (input.throw && this.grenades && !this.toss) this.throwAt(tossAim)
 
     let touching = false
     const playerBody = [{x:p.x,z:p.z,radius:PLAYER_RADIUS}]

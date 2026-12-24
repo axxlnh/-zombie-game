@@ -7,6 +7,7 @@ import { ArenaRank, RankedRunResult } from './ArenaRank'
 import { PersonalBest, ResultBest } from './PersonalBest'
 import { RunResult } from './RunResult'
 import { saveBest, type RecordResult } from '../game/best'
+import { readCheckpoint, saveCheckpoint, type WaveCheckpoint } from '../game/checkpoint'
 import { CharacterSetup } from './CharacterSetup'
 import { accessories, accessoryIds, defaultLook, type Accessory, type Look } from '../game/wardrobe'
 import { pets, type Pet } from '../game/pets'
@@ -175,11 +176,11 @@ function Overlay({ stats, select, buy, equip, togglePet, next, resume, restart, 
     </> : stats.phase === 'shop' ? <UpgradeShop stats={stats} buy={buy} equip={equip} togglePet={togglePet} next={next}/> : stats.phase === 'paused' ? <>
       <div className="pause-emblem"><Crest/><h2 id="dialog-title"><Pause size={28} aria-hidden="true"/> {confirm ? '작전 종료' : '일시 정지'}</h2></div>
       {confirm ? <>
-        <p>지금 진행 중인 게임을 끝낼까요?</p>
-        <div className="pause-actions"><button type="button" className="neon" onClick={() => setConfirm(null)}>취소</button><button type="button" className="neon primary" onClick={confirm === 'home' ? home : restart}>{confirm === 'home' ? '시작 화면으로' : '처음부터 다시'}</button></div>
+        <p>{confirm === 'home' ? '시작 화면으로 나가면, 마지막으로 시작한 웨이브의 처음부터 이어할 수 있어요.' : '저장된 진행을 덮어쓰고 1웨이브부터 다시 시작할까요?'}</p>
+        <div className="pause-actions"><button type="button" className="neon" onClick={() => setConfirm(null)}>취소</button><button type="button" className="neon primary" onClick={confirm === 'home' ? home : restart}>{confirm === 'home' ? '시작 화면으로' : '1웨이브부터 시작'}</button></div>
       </> : <div className="pause-actions">
         <button type="button" className="neon primary" onClick={resume}><Play size={21} fill="currentColor" aria-hidden="true"/> 계속하기</button>
-        <button type="button" className="neon" onClick={() => setConfirm('restart')}><RotateCcw size={20} aria-hidden="true"/> 처음부터 다시</button>
+        <button type="button" className="neon" onClick={() => setConfirm('restart')}><RotateCcw size={20} aria-hidden="true"/> 처음부터 시작</button>
         <button type="button" className="neon" onClick={toggleAudio}>{audio ? <Volume2 size={20} aria-hidden="true"/> : <VolumeX size={20} aria-hidden="true"/>}{audio ? '소리 끄기' : '소리 켜기'}</button>
         <button type="button" className="neon" onClick={() => setConfirm('home')}><House size={20} aria-hidden="true"/> 시작 화면으로</button>
       </div>}
@@ -196,6 +197,7 @@ export default function Home() {
   const [ranking,setRanking] = useState(false)
   const [bestResult,setBestResult] = useState<RecordResult | null>(null)
   const [choosing,setChoosing] = useState(false)
+  const [checkpoint,setCheckpoint] = useState(readCheckpoint)
   const chosen = useRef<Look>(defaultLook)
   const runId = useRef('')
   const { phase, hp, maxHp } = stats
@@ -215,10 +217,13 @@ export default function Home() {
   }, [])
 
   const focusStage = () => window.requestAnimationFrame(() => stage.current?.focus({ preventScroll: true }))
-  const start = (look: Look) => {
+  const remember = (save?: WaveCheckpoint) => {
+    if (save && saveCheckpoint(save)) setCheckpoint(save)
+  }
+  const start = (look: Look, saved?: WaveCheckpoint) => {
     chosen.current=look; setChoosing(false)
     if (!import.meta.env.LOCAL_RECORDS) runId.current=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('')
-    field.current?.sound(audio); field.current?.start(look); focusStage()
+    field.current?.sound(audio); remember(field.current?.start(look,saved)); focusStage()
   }
   const toggleAudio = () => { field.current?.sound(!audio); setAudio(!audio) }
   const resume = () => { field.current?.pause(); focusStage() }
@@ -226,7 +231,7 @@ export default function Home() {
   const buy = (item: Purchase) => field.current?.buy(item)
   const equip = (item: Accessory) => field.current?.accessory(item)
   const togglePet = (pet: Pet) => field.current?.pet(pet) ?? false
-  const next = () => { field.current?.next(); focusStage() }
+  const next = () => { remember(field.current?.next()); focusStage() }
   const home = () => { field.current?.home(); window.requestAnimationFrame(() => startButton.current?.focus({ preventScroll: true })) }
   const restart = () => start(chosen.current)
   const openRecords = () => setRanking(true)
@@ -239,10 +244,11 @@ export default function Home() {
         <p className="title-kicker"><i/> 밤의 폐허 광장 <i/></p>
         <div className="game-logo"><Crest/><h1><span>좀비</span> <span>아케이드</span></h1><span className="logo-controller"><Gamepad2 size={29} strokeWidth={2.1} aria-hidden="true"/></span></div>
         <p className="title-tagline"><span aria-hidden="true">//</span> 쏘고, 구르고, 끝까지 버텨라. <span aria-hidden="true">//</span></p>
-        <button ref={startButton} type="button" className="neon primary start" disabled={status !== 'ready'} onClick={()=>setChoosing(true)}><Play size={24} fill="currentColor" aria-hidden="true"/> {status === 'loading' ? '전장 불러오는 중…' : status === 'failed' ? '전장을 열 수 없어요' : '게임 시작'}</button>
+        {checkpoint && status === 'ready' && <button type="button" className="neon primary start" onClick={()=>start(checkpoint.look,checkpoint)}><Play size={24} fill="currentColor" aria-hidden="true"/> {checkpoint.wave}웨이브 이어하기</button>}
+        <button ref={startButton} type="button" className={checkpoint && status === 'ready' ? 'neon title-rank' : 'neon primary start'} disabled={status !== 'ready'} onClick={()=>setChoosing(true)}>{checkpoint && status === 'ready' ? <RotateCcw size={18} aria-hidden="true"/> : <Play size={24} fill="currentColor" aria-hidden="true"/>} {status === 'loading' ? '전장 불러오는 중…' : status === 'failed' ? '전장을 열 수 없어요' : checkpoint ? '새 게임 시작' : '게임 시작'}</button>
         <button type="button" className="neon title-rank" onClick={openRecords}><Trophy size={18} aria-hidden="true"/> {import.meta.env.LOCAL_RECORDS ? '내 최고 기록' : '생존 순위표'}</button>
         {status === 'failed' && <p className="stage-error" role="status">다른 브라우저에서 열거나 하드웨어 가속 설정을 확인해 주세요.</p>}
-        <div className="title-controls" aria-label="조작 방법"><div className="pc-controls"><span className="keys" aria-label="W A S D"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span> 이동 <i/> <Mouse size={16} aria-hidden="true"/> 클릭 사격 <i/> <kbd>Space</kbd> 구르기 <kbd>G</kbd> 수류탄</div><div className="touch-controls"><Smartphone size={16} aria-hidden="true"/> 조이스틱 이동 · 발사·수류탄·구르기</div></div>
+        <div className="title-controls" aria-label="조작 방법"><div className="pc-controls"><span className="keys" aria-label="W A S D"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span> 이동 <i/> <Mouse size={16} aria-hidden="true"/> 클릭 사격 <i/> <kbd>Space</kbd> 구르기 <kbd>G</kbd> 수류탄</div><div className="touch-controls"><Smartphone size={16} aria-hidden="true"/> 조이스틱으로 방향을 잡고 발사하세요.</div></div>
         <p className="boss-tip"><Skull size={19} fill="currentColor" aria-hidden="true"/> 5웨이브마다 보스 좀비가 나와요!</p>
       </div>
       <footer className="title-signature" translate="no"><span>QUARANTINE <b>07</b></span><small className="creator-credit">© naya</small></footer>

@@ -2,6 +2,7 @@ import * as T from 'three'
 import { makeAvatar } from './avatar'
 import { makePetModel } from './pet-model'
 import type { Pet } from './pets'
+import type { WaveCheckpoint } from './checkpoint'
 import { BLAST_RADIUS, BLAST_TIME, COIN_LIMIT, GIFT_LIMIT, ROLL_TIME, SHOT_LIMIT, TOSS_TIME, ZOMBIE_HIT_TIME, Survival, type Cue, type EnemyType, type Point, type Purchase, type Stats, type UpgradeId } from './simulation'
 import { defaultLook, MUZZLE, type Accessory, type Look } from './wardrobe'
 import { block, cube, dress, flat, haloTexture, roundedCube, softBlock, surface } from './world'
@@ -393,10 +394,10 @@ export function createField(host: HTMLElement, report: (stats: Stats) => void, d
     if (game.canMove && dt > 0) {
       const steps = Math.ceil(dt/.033)
       const target = game.phase === 'playing' && pointerPoint() ? { x: point.x,z: point.z } : null
-      const input = { move,aim:target,fire:shooting || fireTap || touchFire || touchTap,auto:touchFire || touchTap || touchThrow,roll:rollTap,throw:throwTap }
+      const input = { move,aim:target,fire:shooting || fireTap || touchFire || touchTap,forward:touchFire || touchTap,auto:touchThrow,roll:rollTap,throw:throwTap }
       for (let i=0;i<steps;i++) {
         game.tick(dt/steps,input)
-        input.fire=shooting || touchFire; input.auto=touchFire; input.roll=false; input.throw=false
+        input.fire=shooting || touchFire; input.forward=touchFire; input.auto=false; input.roll=false; input.throw=false
       }
       fireTap = false; touchTap=false; rollTap=false; throwTap=false; touchThrow=false
       if (!game.canMove) resetInput()
@@ -441,9 +442,12 @@ export function createField(host: HTMLElement, report: (stats: Stats) => void, d
   const observer = new ResizeObserver(resize); observer.observe(host); resize(); sync(true); frame = requestAnimationFrame(loop)
 
   return {
-    start: (chosen: Look) => {
-      game = new Survival(cue); look=chosen; player.setLook(look); resetHit()
-      game.serial = Math.max(0,...enemies.keys()); resetInput(); aim = null; game.start(); sync(true)
+    start: (chosen: Look, saved?: WaveCheckpoint) => {
+      game = new Survival(cue); look=chosen; resetHit()
+      game.serial = Math.max(0,...enemies.keys()); resetInput(); aim = null
+      if (saved) game.restore(saved); else game.start()
+      player.setLook(look,game.worn); sync(true)
+      return game.checkpoint(look)
     },
     home: () => {
       const serial = game.serial
@@ -460,7 +464,11 @@ export function createField(host: HTMLElement, report: (stats: Stats) => void, d
       draw(performance.now()/1000,0); sync(true)
       return true
     },
-    next: () => { game.next(); resetInput(); sync(true) },
+    next: () => {
+      if (game.phase!=='shop') return
+      game.next(); resetInput(); sync(true)
+      return game.checkpoint(look)
+    },
     stick: (x: number,z: number) => { joystick = { x,z }; aim = null },
     fire: (down: boolean,hold = true) => { touchFire=down && hold; if (down) { touchTap=true; aim=null } },
     roll: () => { rollTap=true },
