@@ -184,6 +184,7 @@ class Sound {
       case 'hit': this.tone('sawtooth',140,53,.19,.052); this.tone('triangle',121,45,.22,.075); break
       case 'shot': this.tone('triangle',198,49,.078,.054); break
       case 'guard': this.tone('sine',392,785,.21,.066); this.tone('triangle',588,880,.18,.036,.06); break
+      case 'charm': this.tone('sine',523,698,.22,.052); this.tone('triangle',784,1047,.24,.037,.1); break
       case 'wave': this.tone('sine',220,500,.21,.075); break
       case 'heal': this.tone('sine',454,810,.18,.073); break
       case 'coin': this.tone('sine',720,1110,.125,.055); break
@@ -211,6 +212,10 @@ export function createField(host: HTMLElement, report: (stats: Stats) => void, d
   playerRing.position.y=.078; playerRing.rotation.x=-Math.PI/2; player.actor.add(playerRing)
   const gifts = supplies(scene,halo)
   const coins = tokens(scene,halo)
+  const charm = new T.Group(), crystal = new T.Mesh(new T.OctahedronGeometry(.39),surface('#b5fff1','#397e80'))
+  charm.name='hidden-charm'; charm.visible=false
+  flat(charm,new T.MeshBasicMaterial({ map:halo,color:'#64f7d5',transparent:true,opacity:.9,depthWrite:false }),0,0,2.15,2.15,.068)
+  charm.add(crystal); scene.add(charm)
   const toss=new T.Group(), tossBody=new T.Mesh(new T.DodecahedronGeometry(.24,0),surface('#97a970','#26341e'))
   toss.add(tossBody); block(toss,surface('#dbe1b3'),0,.215,0,.19,.088,.19)
   toss.visible=false; scene.add(toss)
@@ -257,7 +262,7 @@ export function createField(host: HTMLElement, report: (stats: Stats) => void, d
   const sync = (force = false) => {
     const state = game.stats()
     const token = `${state.phase}/${state.wave}/${state.hp}/${state.kills}/${state.remaining}/${Math.round((state.boss ?? -1)*100)}/${state.elapsed}/${state.heal}/${state.coins}/${state.coinGain}/${state.grenades}/${state.roll}/${state.canThrow}/${state.purchase}/${state.lootSeconds}`
-    const signature = `${token}/${state.pet}/${state.petGuard}/${state.petNotice}`
+    const signature = `${token}/${state.maxHp}/${state.pet}/${state.petGuard}/${state.petNotice}`
     if (signature === snapshot && !force) return
     snapshot = signature; report(state)
   }
@@ -326,6 +331,13 @@ export function createField(host: HTMLElement, report: (stats: Stats) => void, d
       disc.position.y=.39+(reduced.matches ? 0 : Math.sin(clock*3+coin.id)*.085)
       disc.scale.setScalar(coin.value>2 ? 1.37 : 1.12)
     })
+    const found = game.revealedCharm
+    charm.visible=!!found
+    if (found) {
+      charm.position.set(found.x,0,found.z)
+      crystal.position.y=.68+Math.sin(clock*4)*.13
+      crystal.rotation.set(.12,.5+clock*2,.25)
+    }
     const projectile=game.toss; toss.visible=!!projectile
     if (projectile) {
       const t=1-projectile.left/TOSS_TIME

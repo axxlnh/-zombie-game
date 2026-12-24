@@ -1,16 +1,16 @@
 import { clearPath, fits, Routes, slide, type Point } from './arena'
 
-export const PET_PRICE = 20
+export const PET_PRICE = 30
 export const pets = {
   dog: { name: '강아지', color: '#ffcc95', ability: '근처에 떨어진 코인을 대신 주워요.' },
   cat: { name: '고양이', color: '#c0b4ff', ability: '근처에 떨어진 코인을 대신 주워요.' },
   rabbit: { name: '토끼', color: '#9cebd6', ability: '이동 속도가 12% 빨라져요.' },
   bat: { name: '박쥐', color: '#eaafff', ability: '웨이브마다 첫 물림을 막아요.' },
-  raccoon: { name: '너구리', color: '#ffd48f', ability: '웨이브 시작 시 수류탄 +1 · 최대 8개' },
+  raccoon: { name: '너구리', color: '#ffd48f', ability: '웨이브마다 근처에서 숨은 체력 조각을 찾아요. 발견하면 최대 체력 +1!' },
 } as const
 export type Pet = keyof typeof pets
 export const petIds = Object.keys(pets) as Pet[]
-export type PetNotice = 'guard' | 'supply'
+export type PetNotice = 'guard' | 'charm'
 export const fetchesCoins = (pet: Pet | null) => pet === 'dog' || pet === 'cat'
 
 const radius = .43
@@ -44,14 +44,14 @@ export class PetTrail {
     this.point.x=p.x; this.point.z=p.z
   }
 
-  advance(dt: number, leader: Leader, dx: number, dz: number, coins: readonly Point[]) {
+  advance(dt: number, leader: Leader, dx: number, dz: number, pickups: readonly Point[]) {
     if (Math.hypot(dx,dz)>.006) this.heading=Math.atan2(dx,dz)
     const p=this.point, gap=distance(p,leader)
     let target=this.positionBeside(leader), fetching=false, nearest=3.9
-    if (gap<4.55) for (const coin of coins) {
-      const d=distance(p,coin)
-      if (d<nearest && distance(coin,leader)<4.8 && clearPath(p,coin,radius)) {
-        target=coin; nearest=d; fetching=true
+    if (gap<4.55) for (const pickup of pickups) {
+      const d=distance(p,pickup)
+      if (d<nearest && distance(pickup,leader)<4.8 && clearPath(p,pickup,radius)) {
+        target=pickup; nearest=d; fetching=true
       }
     }
     const margin=fetching ? .53 : .28
@@ -74,5 +74,6 @@ export class PetTrail {
       const turn=Math.atan2(mx,mz)-this.angle
       this.angle+=Math.atan2(Math.sin(turn),Math.cos(turn))*Math.min(1,dt*14)
     }
+    return fetching
   }
 }
