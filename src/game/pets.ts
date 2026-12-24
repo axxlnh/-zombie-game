@@ -7,10 +7,11 @@ export const pets = {
   rabbit: { name: '토끼', color: '#9cebd6', ability: '이동 속도가 12% 빨라져요.' },
   bat: { name: '박쥐', color: '#eaafff', ability: '웨이브마다 첫 물림을 막아요.' },
   raccoon: { name: '너구리', color: '#ffd48f', ability: '웨이브마다 근처에서 숨은 체력 조각을 찾아요. 발견하면 최대 체력 +1!' },
+  crow: { name: '까마귀', color: '#9edaff', ability: '웨이브마다 한 번, 가까운 좀비를 최대 3마리 유인해요. 보스는 유인할 수 없어요.' },
 } as const
 export type Pet = keyof typeof pets
 export const petIds = Object.keys(pets) as Pet[]
-export type PetNotice = 'guard' | 'charm'
+export type PetNotice = 'guard' | 'charm' | 'lure'
 export const fetchesCoins = (pet: Pet | null) => pet === 'dog' || pet === 'cat'
 
 const radius = .43

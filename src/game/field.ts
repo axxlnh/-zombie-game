@@ -184,6 +184,7 @@ class Sound {
       case 'hit': this.tone('sawtooth',140,53,.19,.052); this.tone('triangle',121,45,.22,.075); break
       case 'shot': this.tone('triangle',198,49,.078,.054); break
       case 'guard': this.tone('sine',392,785,.21,.066); this.tone('triangle',588,880,.18,.036,.06); break
+      case 'lure': this.tone('sawtooth',340,197,.14,.042); this.tone('triangle',295,155,.2,.056,.17); break
       case 'charm': this.tone('sine',523,698,.22,.052); this.tone('triangle',784,1047,.24,.037,.1); break
       case 'wave': this.tone('sine',220,500,.21,.075); break
       case 'heal': this.tone('sine',454,810,.18,.073); break
@@ -216,6 +217,8 @@ export function createField(host: HTMLElement, report: (stats: Stats) => void, d
   charm.name='hidden-charm'; charm.visible=false
   flat(charm,new T.MeshBasicMaterial({ map:halo,color:'#64f7d5',transparent:true,opacity:.9,depthWrite:false }),0,0,2.15,2.15,.068)
   charm.add(crystal); scene.add(charm)
+  const lureRing = new T.Mesh(new T.RingGeometry(1.22,1.29,36),new T.MeshBasicMaterial({color:'#9edaff',transparent:true,opacity:.65,side:T.DoubleSide,depthWrite:false}))
+  lureRing.rotation.x=-Math.PI/2; lureRing.visible=false; scene.add(lureRing)
   const toss=new T.Group(), tossBody=new T.Mesh(new T.DodecahedronGeometry(.24,0),surface('#97a970','#26341e'))
   toss.add(tossBody); block(toss,surface('#dbe1b3'),0,.215,0,.19,.088,.19)
   toss.visible=false; scene.add(toss)
@@ -262,7 +265,7 @@ export function createField(host: HTMLElement, report: (stats: Stats) => void, d
   const sync = (force = false) => {
     const state = game.stats()
     const token = `${state.phase}/${state.wave}/${state.hp}/${state.kills}/${state.remaining}/${Math.round((state.boss ?? -1)*100)}/${state.elapsed}/${state.heal}/${state.coins}/${state.coinGain}/${state.grenades}/${state.roll}/${state.canThrow}/${state.purchase}/${state.lootSeconds}`
-    const signature = `${token}/${state.maxHp}/${state.pet}/${state.petGuard}/${state.petNotice}`
+    const signature = `${token}/${state.maxHp}/${state.pet}/${state.petGuard}/${state.crowReady}/${state.petNotice}`
     if (signature === snapshot && !force) return
     snapshot = signature; report(state)
   }
@@ -332,6 +335,9 @@ export function createField(host: HTMLElement, report: (stats: Stats) => void, d
       disc.scale.setScalar(coin.value>2 ? 1.37 : 1.12)
     })
     const found = game.revealedCharm
+    const lure = game.lurePoint
+    lureRing.visible=!!lure
+    if (lure) lureRing.position.set(lure.x,.095,lure.z)
     charm.visible=!!found
     if (found) {
       charm.position.set(found.x,0,found.z)

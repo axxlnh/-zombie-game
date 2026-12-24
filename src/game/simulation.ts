@@ -26,7 +26,8 @@ const ACTIVE_ENEMY_LIMIT = 46
 const SHOT_RANGE = 27, SHOT_SPEED = 29, MIN_SHOT_INTERVAL = .075
 const SPREAD_ANGLES = [-.22, .22]
 export const SHOT_LIMIT = (1+SPREAD_ANGLES.length)*Math.ceil(SHOT_RANGE/SHOT_SPEED/MIN_SHOT_INTERVAL)
-const reinforcementDelay = (wave: number) => Math.max(3,4-(wave-1)*.12)
+const reinforcementDelay = (wave: number) => Math.max(1.95,3.65-(wave-1)*.22)
+const CROW_LURE_TIME = 2.4
 type Toss = Point & { from: Point; to: Point; left: number }
 export type UpgradeId = 'power' | 'tempo' | 'boots' | 'armor' | 'spread' | 'pierce'
 export const upgrades: { id: UpgradeId; name: string; detail: string; value: string }[] = [
@@ -39,9 +40,9 @@ export const upgrades: { id: UpgradeId; name: string; detail: string; value: str
 ]
 
 export type Purchase = UpgradeId | 'grenades'
-export type Stats = { phase: Phase; wave: number; hp: number; maxHp: number; kills: number; remaining: number; elapsed: number; boss: number | null; choices: UpgradeId[]; cleared: number; heal: number; coinGain: number; coins: number; earned: number; score: number; grenades: number; roll: number; lootSeconds: number; canThrow: boolean; canResupply: boolean; purchase: Purchase | null; owned: Accessory[]; worn: Accessory[]; pet: Pet | null; ownedPets: Pet[]; petGuard: boolean; petNotice: PetNotice | null }
+export type Stats = { phase: Phase; wave: number; hp: number; maxHp: number; kills: number; remaining: number; elapsed: number; boss: number | null; choices: UpgradeId[]; cleared: number; heal: number; coinGain: number; coins: number; earned: number; score: number; grenades: number; roll: number; lootSeconds: number; canThrow: boolean; canResupply: boolean; purchase: Purchase | null; owned: Accessory[]; worn: Accessory[]; pet: Pet | null; ownedPets: Pet[]; petGuard: boolean; crowReady: boolean; petNotice: PetNotice | null }
 export type Input = { move: Point; aim: Point | null; fire: boolean; auto: boolean; roll?: boolean; throw?: boolean }
-export type Cue = 'shot' | 'contact' | 'hit' | 'wave' | 'end' | 'heal' | 'coin' | 'blast' | 'roll' | 'guard' | 'charm'
+export type Cue = 'shot' | 'contact' | 'hit' | 'wave' | 'end' | 'heal' | 'coin' | 'blast' | 'roll' | 'guard' | 'charm' | 'lure'
 
 export const sizeOf = (type: EnemyType) => type === 'boss' ? 1.02 : type === 'tank' ? .69 : type === 'runner' ? .42 : .52
 const paceOf: Record<EnemyType,number> = { boss: 1.58, tank: 1.25, runner: 2.74, walker: 1.64 }
@@ -94,6 +95,8 @@ export class Survival {
   ownedPets: Pet[] = []
   petTrail: PetTrail | null = null
   petGuard = false
+  crowReady = false
+  private crowLure: { point: Point; targets: number[]; left: number } | null = null
   private petNotice: PetNotice | null = null
   private petNoticeLeft = 0
   private hiddenCharm: { point: Point; revealDelay: number | null } | null = null
@@ -115,13 +118,14 @@ export class Survival {
     const boss = this.enemies.find(enemy => enemy.type === 'boss')
     return { phase: this.phase, wave: this.wave, cleared: this.cleared, hp: Math.ceil(this.hp), maxHp: this.maxHp, kills: this.kills, elapsed: Math.floor(this.elapsed), remaining: this.phase === 'idle' ? 7 : this.queue.length + this.enemies.length, boss: boss ? boss.hp / boss.max : null, choices: this.choices, heal: this.healLeft > 0 ? this.healed : 0,
       coins: this.coins, earned: this.earned, coinGain: this.coinLeft > 0 ? this.coinGain : 0, score: runScore(this.kills,this.cleared), grenades: this.grenades, roll: Math.max(0,Math.ceil(this.rollCooldown)), lootSeconds: Math.ceil(this.lootLeft), canThrow: this.grenades > 0 && !this.toss, canResupply: this.grenades < GRENADE_LIMIT, purchase: this.purchase, owned: this.owned, worn: this.worn,
-      pet: this.pet, ownedPets: this.ownedPets, petGuard: this.petGuard, petNotice: this.petNoticeLeft>0 ? this.petNotice : null }
+      pet: this.pet, ownedPets: this.ownedPets, petGuard: this.petGuard, crowReady: this.crowReady, petNotice: this.petNoticeLeft>0 ? this.petNotice : null }
   }
 
   start() { this.startWave(1) }
 
   get giftReward() { return this.hp >= this.maxHp ? 'gold' : 'heart' }
   get canMove() { return this.phase === 'playing' || this.phase === 'looting' }
+  get lurePoint() { return this.phase!=='ended' ? this.crowLure?.point : undefined }
   get revealedCharm() {
     const charm=this.hiddenCharm
     return this.phase!=='ended' && charm && charm.revealDelay!==null ? charm.point : null
@@ -170,7 +174,7 @@ export class Survival {
       this.coins-=PET_PRICE; this.ownedPets=[...this.ownedPets,id]; this.cue('coin')
     }
     this.pet=this.pet===id ? null : id
-    this.petGuard=false; this.petNoticeLeft=0
+    this.petGuard=false; this.crowReady=false; this.petNoticeLeft=0
     if (this.pet) {
       this.petTrail ??= new PetTrail()
       this.petTrail.place(this.player)
@@ -203,16 +207,34 @@ export class Survival {
       this.player = { x: .4, z: 2.2, angle: 2.64, step: 0 }
       this.giftDrought = 0
     }
-    this.queue = Array.from({ length: 7 + (wave - 1) * 3 }, (_, i) => wave >= 4 && i % 7 === 5 ? 'tank' : wave >= 2 && i % 4 === 2 ? 'runner' : 'walker')
+    this.queue = Array.from({ length: 7 + (wave - 1) * 4 }, (_, i) => wave >= 4 && i % 7 === 5 ? 'tank' : wave >= 2 && i % (wave >= 4 ? 3 : 4) === 2 ? 'runner' : 'walker')
     if (wave % 5 === 0) this.queue.unshift('boss')
     this.cooldown = 0; this.hurt = 0; this.knock = 0; this.muzzle = 0; this.spawnIn = reinforcementDelay(wave)
     this.touching = false; this.contactCooldown = 0
     this.reinforcementSize = 2
     this.petGuard = this.pet==='bat'
+    this.crowReady = this.pet==='crow'; this.crowLure = null
     this.petNoticeLeft = 0
     this.hiddenCharm = this.pet==='raccoon' ? this.hideCharm() : null
     this.spawn()
     this.cue('wave')
+  }
+
+  private callCrow(dt: number) {
+    if (this.crowLure && (this.crowLure.left-=dt)<=0) {
+      for (const enemy of this.enemies) if (this.crowLure.targets.includes(enemy.id)) enemy.via=null
+      this.crowLure=null
+    }
+    if (!this.crowReady || !this.petTrail) return
+    const p=this.player, bird=this.petTrail.point
+    const close=this.enemies.filter(enemy=>enemy.type!=='boss' && (enemy.x-p.x)**2+(enemy.z-p.z)**2<4.2**2 && clearPath(enemy,bird,.25))
+    if (!close.length) return
+    close.sort((a,b)=>(a.x-p.x)**2+(a.z-p.z)**2-(b.x-p.x)**2-(b.z-p.z)**2)
+    if (close.length===1 && Math.hypot(close[0].x-p.x,close[0].z-p.z)>2.45) return
+    const targets=close.slice(0,3)
+    for (const enemy of targets) enemy.via=null
+    this.crowLure={ point:{...bird}, targets:targets.map(enemy=>enemy.id), left:CROW_LURE_TIME }
+    this.crowReady=false; this.petNotice='lure'; this.petNoticeLeft=CROW_LURE_TIME; this.cue('lure')
   }
 
   private hideCharm() {
@@ -239,7 +261,7 @@ export class Survival {
   private createEnemy(type: EnemyType, point: Point) {
     const scale = 1 + (this.wave - 1) * .105
     const hp = Math.round((type === 'boss' ? 365 : type === 'tank' ? 120 : type === 'runner' ? 39 : 49) * scale)
-    const speed = paceOf[type] + Math.min(.89, (this.wave - 1) * .064)
+    const speed = paceOf[type] + Math.min(1.15, (this.wave - 1) * .095)
     const enemy: Enemy = { ...point, id: ++this.serial, type, hp, max: hp, speed, angle: Math.atan2(this.player.x-point.x,this.player.z-point.z), flash: 0, strike: .45, stride: 0, pace: 0, via: null }
     this.enemies.push(enemy)
     return enemy
@@ -288,7 +310,7 @@ export class Survival {
       this.collectLoot(dt,false)
       this.lootLeft -= dt
       if (this.lootLeft <= 0) {
-        this.coinDrops = []; this.gifts = []; this.hiddenCharm = null
+        this.coinDrops = []; this.gifts = []; this.hiddenCharm = null; this.crowLure = null
         this.phase = 'cleared'
       }
       return
@@ -299,7 +321,8 @@ export class Survival {
       if (this.spawnIn <= 0 && this.enemies.length < ACTIVE_ENEMY_LIMIT) {
         const count = Math.min(this.queue[0] === 'boss' ? 1 : this.reinforcementSize,ACTIVE_ENEMY_LIMIT-this.enemies.length)
         for (let i = 0; i < count; i++) if (!this.spawn()) break
-        if (this.wave < 5) this.reinforcementSize = this.reinforcementSize === 2 ? 1 : 2
+        if (this.wave < 3) this.reinforcementSize = this.reinforcementSize === 2 ? 1 : 2
+        else if (this.wave >= 4) this.reinforcementSize = this.reinforcementSize === 2 ? 3 : 2
         this.spawnIn = reinforcementDelay(this.wave)
       }
     }
@@ -326,9 +349,16 @@ export class Survival {
 
     let touching = false
     const playerBody = [{x:p.x,z:p.z,radius:PLAYER_RADIUS}]
+    this.callCrow(dt)
     for (const enemy of this.enemies) {
       enemy.flash -= dt; enemy.strike -= dt
       const r=sizeOf(enemy.type),reach=r+PLAYER_RADIUS
+      if (this.crowLure?.targets.includes(enemy.id)) {
+        const target=this.crowLure.point
+        if (Math.hypot(target.x-enemy.x,target.z-enemy.z)>.8) this.pursue(enemy,r,dt,playerBody,target)
+        else enemy.pace *= Math.exp(-dt*12)
+        continue
+      }
       if (Math.hypot(p.x-enemy.x,p.z-enemy.z)>reach+.008) this.pursue(enemy,r,dt,playerBody)
       else enemy.pace *= Math.exp(-dt*12)
       const dist = Math.hypot(p.x-enemy.x,p.z-enemy.z)
@@ -356,8 +386,7 @@ export class Survival {
     }
   }
 
-  private pursue(enemy: Enemy,r: number,dt: number,playerBody: readonly {x: number; z: number; radius: number}[]) {
-    let target: Point=this.player
+  private pursue(enemy: Enemy,r: number,dt: number,playerBody: readonly {x: number; z: number; radius: number}[],target: Point=this.player) {
     if (clearPath(enemy,target,r+.025)) enemy.via=null
     else {
       const routes=this.routes[enemy.type==='boss' ? 2 : enemy.type==='tank' ? 1 : 0]
